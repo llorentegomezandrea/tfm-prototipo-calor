@@ -1,0 +1,50 @@
+# Prototipo del TFM: gestión del riesgo por estrés térmico en festivales
+
+Prototipo software del Trabajo Fin de Máster **«Diseño de una arquitectura IoT
+para la gestión del riesgo por estrés térmico en festivales al aire libre»**.
+
+- **Autora:** Andrea Llorente Gómez
+- **Máster:** Máster Universitario en Industria 4.0, Universidad Internacional de La Rioja (UNIR)
+- **Curso:** 2026-2027
+
+## Qué hace
+
+El prototipo calcula el nivel de alerta por estrés térmico de cada zona del
+recinto Iberdrola Music (Madrid), actual y previsto para las 24 horas
+siguientes, y genera los avisos para el director del Plan de Actuación en
+Emergencias. Reproduce la parte del sistema que procesa los datos y gestiona
+los avisos (apartados 4.2.4 y 4.2.5 del TFM). Las estaciones WBGT y las
+cámaras se sustituyen por un programa de simulación (apartado 4.3.1).
+
+## Componentes
+
+- **Programa de simulación** (Python): genera las medidas de las 8 estaciones
+  WBGT y de las 20 cámaras y las publica en el broker MQTT.
+- **Programa de previsión** (Python): calcula el WBGT previsto con la previsión
+  de AEMET y de Open-Meteo (versión 2).
+- **Eclipse Mosquitto**: broker MQTT que recibe las medidas.
+- **ThingsBoard 4.4**: plataforma IoT que calcula el nivel de alerta, genera
+  los avisos y muestra el panel del director.
+
+Mosquitto y ThingsBoard se ejecutan en contenedores de Docker.
+
+## Versiones
+
+| Versión | Contenido | Apartado del TFM |
+|---|---|---|
+| v1 | Nivel de alerta actual: programa de simulación y campos calculados | 4.3.2 |
+| v2 | Nivel de alerta previsto: programa de previsión | 4.3.3 |
+| v3 | Avisos y modos de funcionamiento | 4.3.4 |
+
+## Requisitos
+
+- Python 3.14
+- Docker Desktop
+
+## Instalación
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```

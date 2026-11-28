@@ -1,0 +1,24 @@
+# =============================================================================
+# .gitignore
+# -----------------------------------------------------------------------------
+# Archivos y carpetas que Git no guarda en el repositorio.
+#
+# Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
+# riesgo por estrés térmico en festivales al aire libre».
+# Autora: Andrea Llorente Gómez
+# Máster Universitario en Industria 4.0, UNIR, 2026
+# =============================================================================
+
+# --- Entorno virtual de Python (cada ordenador crea el suyo) -----------------
+venv/
+.venv/
+
+# --- Archivos temporales que genera Python -----------------------------------
+__pycache__/
+*.pyc
+
+# --- Archivos del sistema macOS ----------------------------------------------
+.DS_Store
+
+# --- Claves y contraseñas (p. ej., la clave de AEMET); nunca se publican ------
+.env
