@@ -1,0 +1,83 @@
+// =============================================================================
+// Conversor de subida de las estaciones WBGT y las cámaras
+// -----------------------------------------------------------------------------
+// Conversor (uplink data converter) de la integración MQTT de ThingsBoard.
+// Recibe cada mensaje que llega a Mosquitto y devuelve el dispositivo que lo
+// envía, su tipo, su zona y los valores que hay que guardar.
+//
+// Mensajes que entiende:
+// - Estaciones WBGT, en el formato de ChirpStack v4, con los valores en el
+//   campo «object» tal como los escribe el decodificador de Decentlab.
+//   Tema: application/<id de la aplicación>/device/<DevEUI>/event/up
+// - Cámaras, con el formato propio del diseño.
+//   Tema: camaras/<nombre de la cámara>/recuento
+//
+// Escrito en TBEL, el lenguaje de los conversores de ThingsBoard.
+//
+// Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
+// riesgo por estrés térmico en festivales al aire libre».
+// Autora: Andrea Llorente Gómez
+// Máster Universitario en Industria 4.0, UNIR, 2026
+// =============================================================================
+
+var datos = decodeToJson(payload);
+var tema = metadata.topic;
+
+// --- Mensajes de las cámaras -------------------------------------------------
+// Ejemplo: {"camera": "Z1-CAM1", "count": 500, "time": "2026-07-08T20:30:00Z"}
+// Las partes de los textos se sacan siempre en una variable aparte: dentro
+// de un mapa escrito entre llaves, TBEL lee «texto.split("-")[0]» como una
+// lista [0] y no como la primera parte del texto.
+var partesTema = tema.split("/");
+if (partesTema[0] == "camaras") {
+    var camara = datos.camera;
+    var partesCamara = camara.split("-");
+    var zonaCamara = partesCamara[0];
+    return {
+        deviceName: camara,
+        deviceType: "Cámara",
+        attributes: {zona: zonaCamara},
+        telemetry: {
+            ts: new Date(datos.time).getTime(),
+            values: {personas: datos.count}
+        }
+    };
+}
+
+// --- Mensajes de las estaciones ----------------------------------------------
+// El nombre del equipo dice su zona y su tipo. Ejemplo: «Z1-TG» es el globo de
+// la zona Z1. Los valores están en «object», cada uno con «value».
+var nombre = datos.deviceInfo.deviceName;
+var partesNombre = nombre.split("-");
+var zona = partesNombre[0];
+var equipo = partesNombre[1];
+var objeto = datos.object;
+var valores = {};
+var tipo = "";
+
+if (equipo == "THN") {
+    tipo = "Sensor de temperatura húmeda natural";
+    valores.put("temperatura_humeda_natural", objeto.temperature.value);
+} else if (equipo == "TG") {
+    tipo = "Sensor de temperatura de globo";
+    valores.put("temperatura_globo", objeto.temperature.value);
+} else if (equipo == "ATM") {
+    tipo = "Equipo meteorológico";
+    valores.put("temperatura_aire", objeto.air_temperature.value);
+    valores.put("humedad_relativa", objeto.relative_humidity.value);
+    valores.put("velocidad_viento", objeto.wind_speed.value);
+    valores.put("radiacion_solar", objeto.solar_radiation.value);
+} else {
+    raiseError("Equipo desconocido: " + nombre);
+}
+valores.put("tension_bateria", objeto.battery_voltage.value);
+
+return {
+    deviceName: nombre,
+    deviceType: tipo,
+    attributes: {zona: zona, devEui: datos.deviceInfo.devEui},
+    telemetry: {
+        ts: new Date(datos.time).getTime(),
+        values: valores
+    }
+};
