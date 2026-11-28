@@ -68,12 +68,15 @@ VARIABLES: tuple[str, ...] = (
 # Copia local
 # =============================================================================
 
+# Raíz del repositorio. Este archivo está en
+# tfm-prototipo-calor/simulacion/datos_meteorologicos/, así que la raíz
+# está dos carpetas por encima de la suya (parents[2]).
+RAIZ_REPOSITORIO: Path = Path(__file__).resolve().parents[2]
+
 # Archivo donde se guardan los datos descargados, en la carpeta «datos»
 # de la raíz del repositorio.
 RUTA_COPIA_LOCAL: Path = (
-    Path(__file__).resolve().parent.parent
-    / "datos"
-    / "open_meteo_mad_cool_2026.json"
+    RAIZ_REPOSITORIO / "datos" / "open_meteo_mad_cool_2026.json"
 )
 
 

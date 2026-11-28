@@ -23,8 +23,7 @@ from zoneinfo import ZoneInfo
 from configuracion.dispositivos import INTERVALO_ESTACIONES
 from configuracion.escenario import FECHA_FIN, FECHA_INICIO
 from configuracion.recinto import ZONA_HORARIA
-from simulacion.calculo_medida_entre_horas import calcular_medida_entre_horas
-from simulacion.descarga_open_meteo import (
+from simulacion.datos_meteorologicos.descarga_open_meteo import (
     VARIABLE_HUMEDAD,
     VARIABLE_PRESION,
     VARIABLE_RADIACION,
@@ -32,7 +31,12 @@ from simulacion.descarga_open_meteo import (
     VARIABLE_VIENTO,
     VARIABLES,
 )
-from simulacion.generacion_instantes import generar_instantes
+from simulacion.herramientas_tiempo.calculo_medida_entre_horas import (
+    calcular_medida_entre_horas,
+)
+from simulacion.herramientas_tiempo.generacion_instantes import (
+    generar_instantes,
+)
 
 __author__ = "Andrea Llorente Gómez"
 

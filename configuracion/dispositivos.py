@@ -7,7 +7,7 @@ Contiene:
 - El DevEUI de cada equipo, que lo identifica en la red LoRaWAN.
 - Los nombres de las cámaras.
 - Cada cuánto envían datos las estaciones y las cámaras.
-- La precisión de los sensores.
+- La precisión de los sensores y la semilla de su variación al azar.
 - Los campos que envía cada equipo, con los mismos nombres y unidades
   que los decodificadores de Decentlab.
 
@@ -114,8 +114,7 @@ def dev_eui(zona: Zona, equipo: Equipo) -> str:
 
     En la realidad lo asigna el fabricante. En el prototipo se forma con
     16 cifras hexadecimales, de las que las cuatro últimas son la zona y
-    el equipo. 
-    Por ejemplo, Z1-TG tiene el DevEUI «0000000000000102».
+    el equipo. Por ejemplo, Z1-TG tiene el DevEUI «0000000000000102».
     """
     return f"{zona.numero:014d}{equipo.numero:02d}"
 
@@ -158,3 +157,8 @@ INTERVALO_CAMARAS: timedelta = timedelta(minutes=1)
 PRECISION_TEMPERATURA_HUMEDA_C: float = 0.15
 PRECISION_GLOBO_C: float = 0.3
 PRECISION_AIRE_C: float = 0.2
+
+# Número de partida de los números al azar (semilla). Con la misma
+# semilla salen siempre los mismos números, así que cada ejecución da las
+# mismas medidas y los resultados se pueden repetir.
+SEMILLA_VARIACION: int = 2026

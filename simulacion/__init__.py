@@ -3,7 +3,13 @@ Paquete del simulador de estaciones WBGT y cámaras.
 
 Genera las medidas de las ocho estaciones WBGT y las 20 cámaras del
 recinto. Después las publica en Mosquitto, como harían ChirpStack y las
-cámaras reales.
+cámaras reales. Contiene:
+
+- ejecutar_simulacion.py, el programa principal.
+- datos_meteorologicos/, de dónde sale el tiempo.
+- herramientas_tiempo/, cálculos generales con horas e instantes.
+- estaciones_wbgt/, todo lo de las estaciones.
+- terminal/, lo que se ve en la pantalla.
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
 riesgo por estrés térmico en festivales al aire libre».

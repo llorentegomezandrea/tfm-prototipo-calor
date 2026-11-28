@@ -7,7 +7,10 @@ archivos en orden. De momento:
 
 1. Obtiene los datos meteorológicos del recinto.
 2. Los pasa a la frecuencia de envío de las estaciones.
-3. Muestra un resumen para comprobarlos.
+3. Calcula la temperatura húmeda natural y la de globo con Liljegren.
+4. Crea las medidas de las ocho estaciones, con la variación de sus
+   sensores.
+5. Muestra un resumen para comprobarlo.
 
 Se ejecuta desde la raíz del repositorio:
 
@@ -24,15 +27,26 @@ import argparse
 import logging
 import time
 
-from simulacion.descarga_open_meteo import obtener_datos_horarios
-from simulacion.mensajes_terminal import (
+from configuracion.recinto import ZONAS
+from simulacion.datos_meteorologicos.descarga_open_meteo import (
+    obtener_datos_horarios,
+)
+from simulacion.datos_meteorologicos.preparacion_datos_meteorologicos import (
+    preparar_datos_meteorologicos,
+)
+from simulacion.estaciones_wbgt.calculo_temperaturas_liljegren import (
+    calcular_temperaturas_todos_los_instantes,
+)
+from simulacion.estaciones_wbgt.medidas_estaciones_wbgt import (
+    generar_medidas_estaciones,
+)
+from simulacion.terminal.mensajes_terminal import (
     configurar_mensajes,
     mostrar_cartel_inicio,
 )
-from simulacion.preparacion_datos_meteorologicos import (
-    FORMATO_FECHA_HORA,
-    DatosMeteorologicos,
-    preparar_datos_meteorologicos,
+from simulacion.terminal.resumen_comprobacion import (
+    mostrar_resumen_datos_meteorologicos,
+    mostrar_resumen_estaciones,
 )
 
 __author__ = "Andrea Llorente Gómez"
@@ -44,17 +58,12 @@ registro = logging.getLogger(__name__)
 # Pasos del simulador
 # =============================================================================
 
-# Número total de pasos, para los mensajes «Paso 1/2», «Paso 2/2»…
-NUMERO_PASOS: int = 2
-
-# Instantes que se muestran en el resumen: del primer día, de las 14:00 a
-# las 15:00 (posiciones 84 a 90, porque 14 horas × 6 envíos por hora = 84).
-PRIMER_INSTANTE_RESUMEN: int = 84
-ULTIMO_INSTANTE_RESUMEN: int = 90
+# Número total de pasos, para los mensajes «Paso 1/4», «Paso 2/4»…
+NUMERO_PASOS: int = 4
 
 
 def anunciar_paso(numero: int, descripcion: str) -> None:
-    """Escribe el mensaje de inicio de un paso, p. ej., «Paso 1/2 · …»."""
+    """Escribe el mensaje de inicio de un paso, p. ej., «Paso 1/4 · …»."""
     registro.info("Paso %d/%d · %s", numero, NUMERO_PASOS, descripcion)
 
 
@@ -92,34 +101,6 @@ def leer_argumentos() -> argparse.Namespace:
 
 
 # =============================================================================
-# Resumen
-# =============================================================================
-
-def mostrar_resumen(
-    datos_horarios: dict, datos: list[DatosMeteorologicos],
-) -> None:
-    """Muestra la celda de Open-Meteo usada y unos datos de ejemplo."""
-    registro.info(
-        "Celda de Open-Meteo: latitud %s, longitud %s, altitud %s m",
-        datos_horarios["latitude"],
-        datos_horarios["longitude"],
-        datos_horarios["elevation"],
-    )
-    registro.info("Ejemplo de datos del primer día:")
-    for dato in datos[PRIMER_INSTANTE_RESUMEN:ULTIMO_INSTANTE_RESUMEN + 1]:
-        registro.info(
-            "%s  aire %.1f °C  humedad %.0f %%  viento %.1f m/s  "
-            "radiación %.0f W/m²  presión %.1f hPa",
-            dato.hora.strftime(FORMATO_FECHA_HORA),
-            dato.temperatura_aire_c,
-            dato.humedad_relativa_pct,
-            dato.velocidad_viento_m_s,
-            dato.radiacion_solar_w_m2,
-            dato.presion_hpa,
-        )
-
-
-# =============================================================================
 # Programa principal
 # =============================================================================
 
@@ -137,7 +118,14 @@ def main() -> None:
     anunciar_paso(2, "Paso a la frecuencia de envío de las estaciones")
     datos = preparar_datos_meteorologicos(datos_horarios)
 
-    mostrar_resumen(datos_horarios, datos)
+    anunciar_paso(3, "Temperatura húmeda natural y de globo (Liljegren)")
+    temperaturas = calcular_temperaturas_todos_los_instantes(datos)
+
+    anunciar_paso(4, "Medidas de las estaciones, con la variación")
+    medidas = generar_medidas_estaciones(datos, temperaturas)
+
+    mostrar_resumen_datos_meteorologicos(datos_horarios, datos)
+    mostrar_resumen_estaciones(medidas, len(ZONAS))
 
     segundos = time.perf_counter() - inicio
     registro.info(
