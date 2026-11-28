@@ -64,6 +64,9 @@ class TemperaturasLiljegren:
         hora: instante del cálculo, en hora local.
         temperatura_humeda_natural_c: temperatura húmeda natural, en °C.
         temperatura_globo_c: temperatura de globo, en °C.
+        velocidad_viento_2m_m_s: velocidad del viento a 2 m de altura,
+            en m/s, que el modelo calcula a partir de la de 10 m. Es la
+            que mediría el equipo meteorológico de la estación.
         wbgt_c: WBGT que calcula lwbgt, en °C. Solo se usa para comprobar
             que coincide con la ecuación (1) del TFM.
     """
@@ -71,6 +74,7 @@ class TemperaturasLiljegren:
     hora: datetime
     temperatura_humeda_natural_c: float
     temperatura_globo_c: float
+    velocidad_viento_2m_m_s: float
     wbgt_c: float
 
 
@@ -131,6 +135,7 @@ def calcular_temperaturas_liljegren(
         hora=dato.hora,
         temperatura_humeda_natural_c=resultado.natural_wet_bulb_c,
         temperatura_globo_c=resultado.globe_temperature_c,
+        velocidad_viento_2m_m_s=resultado.estimated_wind_speed_m_s,
         wbgt_c=resultado.wbgt_c,
     )
 

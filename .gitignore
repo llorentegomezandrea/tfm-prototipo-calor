@@ -22,3 +22,6 @@ __pycache__/
 
 # --- Claves y contraseñas (p. ej., la clave de AEMET); nunca se publican ------
 .env
+
+# --- Registros de cada ejecución del simulador (se crean en cada una) --------
+registros/

@@ -62,7 +62,8 @@ class MedidasEstacion:
         temperatura_globo_c: TG del globo, en °C.
         temperatura_aire_c: TA del equipo meteorológico, en °C.
         humedad_relativa_pct: humedad relativa, en %.
-        velocidad_viento_m_s: velocidad del viento, en m/s.
+        velocidad_viento_m_s: velocidad del viento a la altura del equipo
+            (2 m), en m/s.
         radiacion_solar_w_m2: radiación solar, en W/m².
     """
 
@@ -88,7 +89,9 @@ def generar_medidas_estaciones(
 
     Las temperaturas llevan la variación al azar de su sensor. La humedad,
     el viento y la radiación se envían tal cual, porque no se ha
-    comprobado la precisión de esos sensores.
+    comprobado la precisión de esos sensores. El viento es el que el
+    modelo de Liljegren calcula a 2 m, la altura del equipo, y no el de
+    10 m de Open-Meteo.
 
     Args:
         datos: el tiempo en cada instante.
@@ -119,7 +122,7 @@ def generar_medidas_estaciones(
                 generador,
             ),
             humedad_relativa_pct=dato.humedad_relativa_pct,
-            velocidad_viento_m_s=dato.velocidad_viento_m_s,
+            velocidad_viento_m_s=temperatura.velocidad_viento_2m_m_s,
             radiacion_solar_w_m2=dato.radiacion_solar_w_m2,
         )
         for dato, temperatura in zip(datos, temperaturas)

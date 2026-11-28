@@ -7,7 +7,8 @@ Contiene:
 - El DevEUI de cada equipo, que lo identifica en la red LoRaWAN.
 - Los nombres de las cámaras.
 - Cada cuánto envían datos las estaciones y las cámaras.
-- La precisión de los sensores y la semilla de su variación al azar.
+- La precisión de los sensores, la semilla de su variación al azar y la
+  tensión de la batería.
 - Los campos que envía cada equipo, con los mismos nombres y unidades
   que los decodificadores de Decentlab.
 
@@ -157,6 +158,11 @@ INTERVALO_CAMARAS: timedelta = timedelta(minutes=1)
 PRECISION_TEMPERATURA_HUMEDA_C: float = 0.15
 PRECISION_GLOBO_C: float = 0.3
 PRECISION_AIRE_C: float = 0.2
+
+# Tensión de la batería que envían los equipos de la estación, en V. No
+# hay un valor medido; se usa el del ejemplo del decodificador oficial
+# del DL-BLG (3,168 V), redondeado.
+TENSION_BATERIA_V: float = 3.17
 
 # Número de partida de los números al azar (semilla). Con la misma
 # semilla salen siempre los mismos números, así que cada ejecución da las
