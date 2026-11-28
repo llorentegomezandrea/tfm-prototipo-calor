@@ -9,6 +9,7 @@ cámaras reales. Contiene:
 - datos_meteorologicos/, de dónde sale el tiempo.
 - herramientas_tiempo/, cálculos generales con horas e instantes.
 - estaciones_wbgt/, todo lo de las estaciones.
+- camaras/, todo lo de las cámaras.
 - terminal/, lo que se ve en la pantalla.
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del

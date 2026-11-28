@@ -7,7 +7,8 @@ simulador. Contiene:
 - La ficha con el tiempo en un instante.
 - La comprobación de que no falta ningún valor.
 - El paso de los datos de cada hora a datos con la frecuencia de envío de
-  las estaciones WBGT (cada 10 minutos).
+  las estaciones WBGT (cada 10 minutos), del 08/07/2026 a las 00:00 al
+  12/07/2026 a las 03:00.
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
 riesgo por estrés térmico en festivales al aire libre».
@@ -21,7 +22,6 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from configuracion.dispositivos import INTERVALO_ESTACIONES
-from configuracion.escenario import FECHA_FIN, FECHA_INICIO
 from configuracion.recinto import ZONA_HORARIA
 from simulacion.datos_meteorologicos.descarga_open_meteo import (
     VARIABLE_HUMEDAD,
@@ -35,7 +35,7 @@ from simulacion.herramientas_tiempo.calculo_medida_entre_horas import (
     calcular_medida_entre_horas,
 )
 from simulacion.herramientas_tiempo.generacion_instantes import (
-    generar_instantes,
+    instantes_de_la_simulacion,
 )
 
 __author__ = "Andrea Llorente Gómez"
@@ -113,21 +113,6 @@ def comprobar_valores(nombre: str, valores: list[float | None]) -> None:
 # Paso a la frecuencia de las estaciones
 # =============================================================================
 
-def instantes_simulados() -> list[datetime]:
-    """Devuelve los instantes en los que envían datos las estaciones.
-
-    Van desde las 00:00 del primer día simulado hasta el último instante
-    del último día (las 23:50, con envíos cada 10 minutos).
-    """
-    zona = ZoneInfo(ZONA_HORARIA)
-    inicio = datetime.combine(FECHA_INICIO, datetime.min.time(), zona)
-    dia_siguiente_al_fin = datetime.combine(
-        FECHA_FIN + timedelta(days=1), datetime.min.time(), zona,
-    )
-    fin = dia_siguiente_al_fin - INTERVALO_ESTACIONES
-    return generar_instantes(inicio, fin, INTERVALO_ESTACIONES)
-
-
 def preparar_datos_meteorologicos(
     datos_horarios: dict,
 ) -> list[DatosMeteorologicos]:
@@ -161,7 +146,7 @@ def preparar_datos_meteorologicos(
             presion_hpa=calcular_medida_entre_horas(
                 horas, horario[VARIABLE_PRESION], instante),
         )
-        for instante in instantes_simulados()
+        for instante in instantes_de_la_simulacion(INTERVALO_ESTACIONES)
     ]
 
     registro.info(

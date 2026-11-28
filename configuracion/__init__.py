@@ -7,6 +7,7 @@ por temas. Contiene:
 - recinto.py, con la ubicación del recinto y sus ocho zonas.
 - escenario.py, con los días del Mad Cool que se reproducen.
 - dispositivos.py, con los equipos de las estaciones WBGT y las cámaras.
+- camaras.py, con los supuestos del recuento de personas de las cámaras.
 - modelo_liljegren.py, con los parámetros del modelo de Liljegren.
 - mqtt.py, con la conexión con Mosquitto y los temas MQTT.
 

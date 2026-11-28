@@ -15,6 +15,8 @@ Máster Universitario en Industria 4.0, UNIR, 2026
 
 from dataclasses import dataclass
 
+from configuracion.camaras import DENSIDAD_ALTA, MAXIMO_PERSONAS_CAMARA
+
 __author__ = "Andrea Llorente Gómez"
 
 
@@ -71,6 +73,8 @@ ZONAS: tuple[Zona, ...] = (
 # Área de medida de las cámaras (apartado 4.2.1 y Anexo B)
 # =============================================================================
 
-# Superficie máxima del área de medida de cada cámara, en m². Con
-# 3 personas/m² caben 500 personas, el máximo que cuenta la cámara.
-SUPERFICIE_AREA_MEDIDA_M2: float = 166.7
+# Superficie máxima del área de medida de cada cámara, en m², según la
+# ecuación (B.3): 500 personas ÷ 3 personas/m² = 166,67 m². Se calcula y
+# no se escribe redondeada, porque con 166,7 m² las 500 personas darían
+# 2,9994 personas/m² y la densidad alta no se alcanzaría nunca.
+SUPERFICIE_AREA_MEDIDA_M2: float = MAXIMO_PERSONAS_CAMARA / DENSIDAD_ALTA

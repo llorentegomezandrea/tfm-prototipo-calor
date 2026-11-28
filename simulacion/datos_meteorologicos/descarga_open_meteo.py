@@ -122,12 +122,16 @@ def guardar_copia_local(datos: dict, ruta: Path) -> None:
     ruta.write_text(
         json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8",
     )
-    registro.info("Copia local guardada en %s", ruta)
+    registro.info(
+        "Copia local guardada en %s", ruta.relative_to(RAIZ_REPOSITORIO),
+    )
 
 
 def cargar_copia_local(ruta: Path) -> dict:
     """Lee los datos guardados en la copia local."""
-    registro.info("Leyendo la copia local %s", ruta)
+    registro.info(
+        "Leyendo la copia local %s", ruta.relative_to(RAIZ_REPOSITORIO),
+    )
     return json.loads(ruta.read_text(encoding="utf-8"))
 
 

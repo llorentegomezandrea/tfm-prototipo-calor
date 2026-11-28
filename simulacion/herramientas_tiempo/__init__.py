@@ -7,7 +7,7 @@ simulador. Contiene:
 - calculo_medida_entre_horas.py, que calcula una medida entre dos horas
   conocidas.
 - generacion_instantes.py, que crea la lista de instantes separados por un
-  intervalo.
+  intervalo, también los de toda la simulación.
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
 riesgo por estrés térmico en festivales al aire libre».
