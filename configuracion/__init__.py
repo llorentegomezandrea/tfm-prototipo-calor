@@ -10,6 +10,8 @@ por temas. Contiene:
 - camaras.py, con los supuestos del recuento de personas de las cámaras.
 - modelo_liljegren.py, con los parámetros del modelo de Liljegren.
 - mqtt.py, con la conexión con Mosquitto y los temas MQTT.
+- plataforma_thingsboard.py, con los nombres y atributos que se crean en
+  ThingsBoard.
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
 riesgo por estrés térmico en festivales al aire libre».

@@ -1,0 +1,65 @@
+"""
+Configuración de la plataforma ThingsBoard.
+
+Valores que usa el programa que prepara ThingsBoard
+(thingsboard/configuracion_zonas.py). Contiene:
+
+- Cómo se llaman en ThingsBoard el perfil de las zonas y la relación entre
+  cada zona y sus dispositivos.
+- Los atributos que se guardan en las cámaras y en los equipos de las
+  estaciones.
+- Los nombres de las variables del archivo .env, donde están la dirección
+  de ThingsBoard y la clave de acceso.
+
+Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
+riesgo por estrés térmico en festivales al aire libre».
+Autora: Andrea Llorente Gómez
+Máster Universitario en Industria 4.0, UNIR, 2026
+"""
+
+from datetime import timedelta
+
+__author__ = "Andrea Llorente Gómez"
+
+
+# =============================================================================
+# Zonas
+# =============================================================================
+
+# Perfil de activo de las zonas. Los campos calculados de las zonas se
+# configuran en este perfil y sirven para las ocho a la vez.
+PERFIL_ZONA: str = "Zona"
+DESCRIPCION_PERFIL_ZONA: str = (
+    "Zona del recinto con su estación WBGT y sus cámaras"
+)
+
+# Relación entre cada zona y sus dispositivos: la zona «contiene» el
+# dispositivo. Es el tipo de relación habitual en ThingsBoard.
+TIPO_RELACION: str = "Contains"
+
+
+# =============================================================================
+# Atributos
+# =============================================================================
+
+# Atributo de cada cámara con la superficie de su área de medida, en m².
+# Lo usa el campo calculado de la densidad: personas ÷ superficie.
+ATRIBUTO_SUPERFICIE: str = "superficie_area_medida_m2"
+
+# Atributo de ThingsBoard con el tiempo sin datos tras el que un
+# dispositivo se marca como inactivo, en milisegundos.
+ATRIBUTO_INACTIVIDAD: str = "inactivityTimeout"
+
+# Tiempo de inactividad de los equipos de las estaciones (apartado 4.2.4):
+# envían cada 10 minutos, así que 30 minutos son tres medidas perdidas.
+INACTIVIDAD_ESTACIONES: timedelta = timedelta(minutes=30)
+
+
+# =============================================================================
+# Archivo .env
+# =============================================================================
+
+# Variables del archivo .env de la raíz del repositorio. Ese archivo no se
+# sube a GitHub, porque contiene la clave de acceso.
+VARIABLE_URL: str = "THINGSBOARD_URL"
+VARIABLE_CLAVE_API: str = "THINGSBOARD_API_KEY"

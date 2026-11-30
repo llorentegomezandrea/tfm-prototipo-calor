@@ -1,0 +1,18 @@
+"""
+Configuración de ThingsBoard.
+
+Lo que se configura en ThingsBoard, guardado en el repositorio. Contiene:
+
+- README.md, con la configuración que se hace en la interfaz web.
+- conversores/, con el código de los conversores de la integración MQTT.
+- cliente_api_thingsboard.py, que hace las peticiones a la API REST.
+- configuracion_zonas.py, que crea las zonas, sus relaciones y sus
+  atributos.
+
+Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
+riesgo por estrés térmico en festivales al aire libre».
+Autora: Andrea Llorente Gómez
+Máster Universitario en Industria 4.0, UNIR, 2026
+"""
+
+__author__ = "Andrea Llorente Gómez"
