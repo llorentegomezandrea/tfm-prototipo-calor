@@ -9,6 +9,8 @@ MQTT. Hace cuatro pasos:
 2. Crea los activos Z1 a Z8, uno por zona, si no existen.
 3. Relaciona cada zona con sus dispositivos («Z1 contiene Z1-TG»…).
 4. Guarda los atributos de servidor:
+   - en cada zona, su contorno y el punto de su etiqueta sobre el plano
+     del panel;
    - en cada cámara, la superficie de su área de medida (166,6 m²);
    - en cada equipo de estación, el tiempo de inactividad (30 minutos).
 
@@ -35,7 +37,11 @@ from configuracion.dispositivos import (
     nombre_equipo,
     nombres_camaras,
 )
+from configuracion.plano_recinto import CONTORNOS_ZONAS, POSICIONES_ETIQUETAS
 from configuracion.plataforma_thingsboard import (
+    ATRIBUTO_CONTORNO,
+    ATRIBUTO_ETIQUETA_X,
+    ATRIBUTO_ETIQUETA_Y,
     ATRIBUTO_INACTIVIDAD,
     ATRIBUTO_SUPERFICIE,
     DESCRIPCION_PERFIL_ZONA,
@@ -98,6 +104,20 @@ def preparar_activo_zona(
     return activo["id"]
 
 
+def contorno_para_thingsboard(zona: Zona) -> list:
+    """Devuelve el contorno de la zona en el formato del widget Image Map.
+
+    Una zona con un solo polígono se guarda como lista de puntos, p. ej.,
+    [[0.01, 0.62], [0.29, 0.62], …]. Una zona con varios, como los
+    Accesos, se guarda como lista de polígonos: [[[…], …], [[…], …]].
+    """
+    poligonos = [
+        [[x, y] for x, y in poligono]
+        for poligono in CONTORNOS_ZONAS[zona.numero]
+    ]
+    return poligonos[0] if len(poligonos) == 1 else poligonos
+
+
 def relacionar_dispositivo(
     cliente: ClienteThingsBoard, id_zona: dict, nombre: str,
 ) -> dict | None:
@@ -127,6 +147,15 @@ def configurar_zona(
         El número de dispositivos relacionados con la zona.
     """
     id_zona = preparar_activo_zona(cliente, zona, id_perfil)
+    etiqueta_x, etiqueta_y = POSICIONES_ETIQUETAS[zona.numero]
+    cliente.guardar_atributos_servidor(
+        id_zona,
+        {
+            ATRIBUTO_CONTORNO: contorno_para_thingsboard(zona),
+            ATRIBUTO_ETIQUETA_X: etiqueta_x,
+            ATRIBUTO_ETIQUETA_Y: etiqueta_y,
+        },
+    )
     inactividad_ms = int(
         INACTIVIDAD_ESTACIONES.total_seconds() * MILISEGUNDOS_POR_SEGUNDO
     )

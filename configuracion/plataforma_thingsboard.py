@@ -6,8 +6,8 @@ Valores que usa el programa que prepara ThingsBoard
 
 - Cómo se llaman en ThingsBoard el perfil de las zonas y la relación entre
   cada zona y sus dispositivos.
-- Los atributos que se guardan en las cámaras y en los equipos de las
-  estaciones.
+- Los atributos que se guardan en las zonas, en las cámaras y en los
+  equipos de las estaciones.
 - Los nombres de las variables del archivo .env, donde están la dirección
   de ThingsBoard y la clave de acceso.
 
@@ -45,6 +45,15 @@ TIPO_RELACION: str = "Contains"
 # Atributo de cada cámara con la superficie de su área de medida, en m².
 # Lo usa el campo calculado de la densidad: personas ÷ superficie.
 ATRIBUTO_SUPERFICIE: str = "superficie_area_medida_m2"
+
+# Atributo de cada zona con su contorno sobre el plano del panel, como
+# lista de puntos de 0 a 1. Lo dibuja el widget Image Map.
+ATRIBUTO_CONTORNO: str = "contorno_plano"
+
+# Atributos de cada zona con el punto de su etiqueta sobre el plano, de 0
+# a 1. El widget Image Map pone ahí un marcador con el código de la zona.
+ATRIBUTO_ETIQUETA_X: str = "etiqueta_x"
+ATRIBUTO_ETIQUETA_Y: str = "etiqueta_y"
 
 # Atributo de ThingsBoard con el tiempo sin datos tras el que un
 # dispositivo se marca como inactivo, en milisegundos.

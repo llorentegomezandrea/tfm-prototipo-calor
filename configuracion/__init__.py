@@ -12,6 +12,8 @@ por temas. Contiene:
 - mqtt.py, con la conexión con Mosquitto y los temas MQTT.
 - plataforma_thingsboard.py, con los nombres y atributos que se crean en
   ThingsBoard.
+- plano_recinto.py, con la imagen del plano del panel y el contorno de
+  cada zona.
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
 riesgo por estrés térmico en festivales al aire libre».
