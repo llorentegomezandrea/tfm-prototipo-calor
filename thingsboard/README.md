@@ -204,7 +204,8 @@ atributos (`python -m thingsboard.configuracion_zonas`).
 | Hora de los datos (Markdown/HTML card) | La hora del último nivel calculado entre todas las zonas, para saber si los datos están al día |
 | Nivel de alerta actual por zona (Image Map) | El plano con cada zona coloreada según `nivel_actual`, su código en una etiqueta y, al pulsarla, su nombre, nivel, WBGT medio y densidad máxima |
 | Zonas del recinto (Entities table) | Una fila por zona: código, nombre, WBGT medio de la última hora, densidad máxima y nivel, este como etiqueta de color |
-| WBGT medio de la última hora por zona (Line chart) | Una línea por zona, con el eje de 15 a 35 °C y los umbrales de la Tabla 3 (25, 28 y 31 °C) |
+| WBGT medio de la última hora por zona (Line chart) | Una línea por zona, con el eje de 15 a 35 °C y los umbrales de la Tabla 3 (25, 28 y 31 °C). Es el nivel que tendría cada zona solo por calor |
+| Densidad máxima por zona (Line chart) | Una línea por zona con `densidad_maxima` y el umbral de 3 p/m², para ver cuándo la densidad sube un nivel |
 
 Detalles de la configuración:
 
@@ -216,12 +217,72 @@ Detalles de la configuración:
   icono transparente de 1 px y la etiqueta como función (recuadro blanco).
 - Colores de los niveles: verde `#2EA043`, amarillo `#F5C800`, naranja
   `#F07814` y rojo `#D71E1E`.
+- Cada zona tiene un color fijo, el mismo en los dos gráficos y en el
+  recuadro de su código en la tabla: Z1 azul marino `#0D3B8C`, Z2 celeste
+  `#64B5F6`, Z3 morado `#6A1B9A`, Z4 rosa `#F48FB1`, Z5 marrón `#8D6E63`,
+  Z6 negro `#212121`, Z7 turquesa `#00ACC1` y Z8 gris claro `#BDBDBD`.
+  Ninguno se parece a los colores de los niveles, para que el color de una
+  zona no se confunda con una alerta, y alternan tonos oscuros y claros para
+  que las líneas se distingan (la primera prueba, casi todos oscuros, no se
+  distinguía). Para fijarlos, cada zona es una serie aparte con su propio
+  alias (`Z1` a `Z8`, filtro por nombre de activo).
+- La densidad de la tabla se trunca a 2 decimales, no se redondea. Así
+  «3.00» solo sale cuando la densidad llega de verdad a 3 p/m² (2,9952 sale
+  «2.99»; redondeada saldría «3.00» sin subir el nivel).
 - El panel ocupa siempre el alto de la pantalla (Auto fill height), y la
   tabla tiene cabeceras cortas y filas de una línea, para que se vea bien
   también en la pantalla de un portátil.
 - Periodo del panel: fijo, del 8 de julio de 2026 a las 00:00 al 12 de
   julio a las 03:00, el del festival simulado. Con el periodo por defecto
   (la última hora real) el gráfico saldría vacío.
+
+## Repetir una simulación
+
+ThingsBoard no acepta datos más antiguos que los últimos que tiene. Para
+volver a simular un periodo ya enviado, primero se borran los datos:
+
+```
+python -m thingsboard.borrado_datos_simulados --inicio "2026-07-08 00:00"
+```
+
+El programa pide escribir BORRAR y hace cinco pasos, con una espera de 20
+segundos entre uno y otro:
+
+1. Guarda un valor inicial de 0 en cada clave que usan los campos
+   calculados, 2 horas antes del inicio.
+2. Borra todos los datos posteriores de los 44 dispositivos y las 8 zonas.
+   El último valor de cada clave pasa a ser ese valor inicial (opción
+   `rewriteLatestIfDeleted` de la API).
+3. Reinicia la memoria de los cuatro campos calculados.
+4. Borra lo que los campos de las zonas han escrito al reiniciarse, que
+   lleva la hora actual, y reinicia solo el campo del nivel.
+5. Comprueba que no queda ningún dato posterior. Si queda alguno en las
+   zonas, repite el paso 4, como mucho tres veces.
+
+Tarda unos dos minutos. Cada detalle responde a un fallo que apareció al
+probarlo:
+
+- **Primero el valor inicial y después el borrado.** Si una clave se queda
+  sin valor, aunque sea un momento, ThingsBoard da a los campos calculados
+  su valor por defecto con la hora actual; calculan resultados con esa hora
+  y después rechazan los datos simulados, que son de julio, por ser más
+  antiguos. La primera versión borraba todo y guardaba el valor inicial
+  después, y dejó la densidad de las cámaras con la hora del día del
+  borrado. Tampoco basta con borrar los datos desde la interfaz.
+- **Las esperas.** Los campos de las zonas calculan como mucho una vez cada
+  10 segundos y siguen escribiendo un rato después de cada cambio.
+- **Cada campo se guarda dos veces.** ThingsBoard solo reinicia la memoria
+  de un campo si cambian sus argumentos (método `hasStateChanges` de
+  `CalculatedFieldCtx`); guardarlo sin cambios no hace nada. Por eso se
+  guarda primero con los valores por defecto escritos de otra forma («0»
+  pasa a «0.0», el mismo número) y después como estaba. Sin esto, el campo
+  del nivel siguió con la densidad por defecto con la hora del borrado y Z1
+  no pasó a amarillo con densidad alta.
+- **El paso 4.** Al reiniciarse, los campos que agrupan los datos de los
+  dispositivos de cada zona calculan una vez y guardan el resultado en la
+  zona con la hora actual, y el campo del nivel calcula detrás. Si se
+  reinician todos otra vez, vuelve a pasar. Por eso en el paso 4 solo se
+  reinicia el campo del nivel, que no escribe datos que use otro campo.
 
 ## Comprobación
 
