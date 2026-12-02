@@ -8,6 +8,7 @@ Valores que usa el programa que prepara ThingsBoard
   cada zona y sus dispositivos.
 - Los atributos que se guardan en las zonas, en las cámaras y en los
   equipos de las estaciones.
+- Los valores iniciales que se dejan tras borrar los datos simulados.
 - Los nombres de las variables del archivo .env, donde están la dirección
   de ThingsBoard y la clave de acceso.
 
@@ -62,6 +63,30 @@ ATRIBUTO_INACTIVIDAD: str = "inactivityTimeout"
 # Tiempo de inactividad de los equipos de las estaciones (apartado 4.2.4):
 # envían cada 10 minutos, así que 30 minutos son tres medidas perdidas.
 INACTIVIDAD_ESTACIONES: timedelta = timedelta(minutes=30)
+
+
+# =============================================================================
+# Borrado de los datos simulados
+# =============================================================================
+
+# Tras borrar los datos, se guarda un valor inicial de 0 en cada clave que
+# usan los campos calculados, con una hora anterior al inicio de la
+# simulación. Si una clave no existe, ThingsBoard pone su valor por defecto
+# con la hora actual y después rechaza los datos simulados, que son de
+# julio, por ser más antiguos. Con 2 horas, los valores iniciales no entran
+# en la media de la primera hora.
+ANTELACION_VALORES_INICIALES: timedelta = timedelta(hours=2)
+VALOR_INICIAL: float = 0.0
+
+# Claves que usan los campos calculados, por equipo de estación, en las
+# cámaras y en las zonas.
+CLAVES_INICIALES_EQUIPOS: dict[str, tuple[str, ...]] = {
+    "THN": ("temperatura_humeda_natural",),
+    "TG": ("temperatura_globo",),
+    "ATM": ("temperatura_aire",),
+}
+CLAVES_INICIALES_CAMARAS: tuple[str, ...] = ("personas", "densidad")
+CLAVES_INICIALES_ZONAS: tuple[str, ...] = ("densidad_maxima",)
 
 
 # =============================================================================

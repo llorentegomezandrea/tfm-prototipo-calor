@@ -7,7 +7,9 @@ configuración, con la clave de API del administrador del tenant. Contiene:
 - La lectura de la dirección y la clave del archivo .env.
 - La búsqueda de dispositivos y activos por su nombre.
 - La creación de perfiles de activo, activos y relaciones.
-- El guardado de atributos de servidor.
+- El guardado de atributos de servidor y de telemetría.
+- El borrado de telemetría.
+- La lectura y el guardado de los campos calculados.
 
 Cada operación es una petición HTTP a la API. Por ejemplo, buscar el
 dispositivo Z1-TG es pedir GET /api/tenant/device?deviceName=Z1-TG.
@@ -200,3 +202,84 @@ class ClienteThingsBoard:
             f"{id_entidad['id']}/attributes/SERVER_SCOPE",
             json=atributos,
         )
+
+    # --- Telemetría ----------------------------------------------------------
+
+    def _ruta_telemetria(self, id_entidad: dict) -> str:
+        """Ruta de la telemetría de una entidad, p. ej., /plugins/telemetry/
+        DEVICE/<id>."""
+        return (
+            f"/plugins/telemetry/{id_entidad['entityType']}/{id_entidad['id']}"
+        )
+
+    def claves_telemetria(self, id_entidad: dict) -> list[str]:
+        """Devuelve las claves de telemetría que tiene una entidad."""
+        return self._pedir(
+            "GET", f"{self._ruta_telemetria(id_entidad)}/keys/timeseries",
+        )
+
+    def borrar_telemetria_periodo(
+        self,
+        id_entidad: dict,
+        claves: list[str],
+        desde_ms: int,
+        hasta_ms: int,
+    ) -> None:
+        """Borra los datos de esas claves entre dos horas, en milisegundos.
+
+        El último valor de cada clave pasa a ser el dato anterior que quede
+        (opción rewriteLatestIfDeleted). Así la clave nunca se queda sin
+        valor.
+        """
+        self._pedir(
+            "DELETE",
+            f"{self._ruta_telemetria(id_entidad)}/timeseries/delete",
+            params={
+                "keys": ",".join(claves),
+                "deleteAllDataForKeys": "false",
+                "startTs": desde_ms,
+                "endTs": hasta_ms,
+                "rewriteLatestIfDeleted": "true",
+            },
+        )
+
+    def guardar_telemetria(
+        self, id_entidad: dict, hora_ms: int, valores: dict,
+    ) -> None:
+        """Guarda valores de telemetría con una hora dada, en milisegundos."""
+        self._pedir(
+            "POST",
+            f"{self._ruta_telemetria(id_entidad)}/timeseries/ANY",
+            json={"ts": hora_ms, "values": valores},
+        )
+
+    def ultimos_valores(
+        self, id_entidad: dict, claves: list[str],
+    ) -> dict[str, list[dict]]:
+        """Devuelve el último valor de cada clave, p. ej.,
+        {"personas": [{"ts": 1783…, "value": "0"}]}."""
+        return self._pedir(
+            "GET",
+            f"{self._ruta_telemetria(id_entidad)}/values/timeseries",
+            params={"keys": ",".join(claves)},
+        )
+
+    # --- Campos calculados ---------------------------------------------------
+
+    def campos_calculados(self) -> list[dict]:
+        """Devuelve los campos calculados del tenant (su resumen)."""
+        return self._pedir(
+            "GET", "/calculatedFields", params={"pageSize": 100, "page": 0},
+        )["data"]
+
+    def campo_calculado(self, id_campo: str) -> dict:
+        """Devuelve la configuración completa de un campo calculado."""
+        return self._pedir("GET", f"/calculatedField/{id_campo}")
+
+    def guardar_campo_calculado(self, campo: dict) -> dict:
+        """Guarda un campo calculado y devuelve cómo ha quedado guardado.
+
+        ThingsBoard solo reinicia la memoria del campo si cambian sus
+        argumentos. Si se guarda sin cambios, la memoria sigue igual.
+        """
+        return self._pedir("POST", "/calculatedField", json=campo)

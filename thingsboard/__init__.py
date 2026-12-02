@@ -12,6 +12,8 @@ Lo que se configura en ThingsBoard, guardado en el repositorio. Contiene:
 - cliente_api_thingsboard.py, que hace las peticiones a la API REST.
 - configuracion_zonas.py, que crea las zonas, sus relaciones y sus
   atributos.
+- borrado_datos_simulados.py, que borra los datos simulados para repetir
+  una simulación.
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
 riesgo por estrés térmico en festivales al aire libre».
