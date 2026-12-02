@@ -5,6 +5,8 @@ Lo que se configura en ThingsBoard, guardado en el repositorio. Contiene:
 
 - README.md, con la configuración que se hace en la interfaz web.
 - conversores/, con el código de los conversores de la integración MQTT.
+- campos_calculados/, con el código de los campos calculados de las
+  zonas.
 - cliente_api_thingsboard.py, que hace las peticiones a la API REST.
 - configuracion_zonas.py, que crea las zonas, sus relaciones y sus
   atributos.

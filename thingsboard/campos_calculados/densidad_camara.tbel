@@ -1,0 +1,30 @@
+// =============================================================================
+// Campo calculado «Densidad de la cámara» del perfil de dispositivo «Cámara»
+// -----------------------------------------------------------------------------
+// Calcula la densidad de público del área de medida de cada cámara
+// (apartados 4.1.1 y 4.2.1 del TFM): personas ÷ superficie, en personas/m².
+//
+// Se guarda con la hora del recuento (la de «personas»), no con la del
+// atributo de la superficie, que es la del día en que se guardó.
+//
+// Argumentos, los dos de la propia cámara:
+// - personas: último recuento (Latest telemetry, por defecto 0).
+// - superficie: atributo de servidor superficie_area_medida_m2 (Attribute,
+//   por defecto 166.6).
+//
+// Se pega en ThingsBoard dentro de la función
+// «function calculate(ctx, personas, superficie)», sin esa primera línea
+// ni la llave final.
+//
+// Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
+// riesgo por estrés térmico en festivales al aire libre».
+// Autora: Andrea Llorente Gómez
+// Máster Universitario en Industria 4.0, UNIR, 2026
+// =============================================================================
+
+return {
+    "ts": ctx.args.personas.ts,
+    "values": {
+        "densidad": personas / superficie
+    }
+};

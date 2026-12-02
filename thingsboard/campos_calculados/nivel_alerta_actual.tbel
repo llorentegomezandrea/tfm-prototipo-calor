@@ -1,0 +1,111 @@
+// =============================================================================
+// Campo calculado «Nivel de alerta actual» del perfil de activo «Zona»
+// -----------------------------------------------------------------------------
+// Script (tipo Script) que calcula el nivel de alerta actual de cada zona
+// (apartados 4.1.1, 4.1.2 y 4.2.4.2 del TFM):
+// - El WBGT de cada medida de la estación, con la ecuación (1).
+// - La media del WBGT de la última hora, que es la que decide el nivel.
+// - Si la densidad es alta (3 personas/m² o más).
+// - El nivel de la zona según la Tabla 3, que sube un grado con densidad
+//   alta, hasta el rojo.
+//
+// Argumentos (los guarda en la zona el campo «Temperaturas de la zona» y el
+// campo «Densidad de la zona»):
+// - thn, tg y ta: últimas medidas de temperatura húmeda natural, de globo
+//   y del aire, del tipo Time series rolling con una ventana de 1 hora.
+// - densidad: última densidad máxima de las cámaras (Latest telemetry).
+//
+// Se pega en ThingsBoard dentro de la función
+// «function calculate(ctx, densidad, ta, tg, thn)», sin esa primera línea
+// ni la llave final. ThingsBoard pone los argumentos en orden alfabético; el
+// orden no importa, porque el script los usa por su nombre.
+//
+// Las variables que guardan horas (en milisegundos desde 1970) se crean con
+// un número terminado en L (entero largo). En TBEL, una variable se queda
+// con el tipo de su primer valor, y una hora no cabe en un entero normal.
+//
+// Escrito en TBEL, el lenguaje de los scripts de ThingsBoard.
+//
+// Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
+// riesgo por estrés térmico en festivales al aire libre».
+// Autora: Andrea Llorente Gómez
+// Máster Universitario en Industria 4.0, UNIR, 2026
+// =============================================================================
+
+// --- Constantes del criterio -------------------------------------------------
+// Ecuación (1), al aire libre: WBGT = 0,7 · THN + 0,2 · TG + 0,1 · TA
+var PESO_THN = 0.7;
+var PESO_TG = 0.2;
+var PESO_TA = 0.1;
+
+// Tabla 3: umbrales del WBGT, en °C, que separan los cuatro niveles.
+// Cada umbral pertenece ya al nivel superior: 28,0 °C es naranja.
+var UMBRALES_WBGT = [25.0, 28.0, 31.0];
+var NIVELES = ["Verde", "Amarillo", "Naranja", "Rojo"];
+var NIVEL_MAXIMO = 3;
+
+// Densidad alta, en personas/m² (apartado 4.1.2).
+var DENSIDAD_ALTA = 3.0;
+
+// La media se calcula con las medidas de los 60 minutos anteriores a la
+// última, incluida esta. Con una medida cada 10 minutos, son 6 medidas.
+var MILISEGUNDOS_HORA = 3600000L;
+
+// --- WBGT de cada medida y media de la última hora ---------------------------
+// mergeAll junta las tres temperaturas por instante. Cada elemento tiene la
+// hora (ts) y las tres temperaturas (v1 = THN, v2 = TG, v3 = TA).
+var medidas = thn.mergeAll([tg, ta]);
+
+var ultimoInstante = 0L;
+foreach (medida : medidas) {
+    if (medida.ts > ultimoInstante) {
+        ultimoInstante = medida.ts;
+    }
+}
+var inicioHora = ultimoInstante - MILISEGUNDOS_HORA;
+
+var sumaWbgt = 0.0;
+var numeroMedidas = 0;
+var wbgtUltimaMedida = 0.0;
+foreach (medida : medidas) {
+    if (medida.ts > inicioHora) {
+        var wbgtMedida = PESO_THN * medida.v1 + PESO_TG * medida.v2
+                + PESO_TA * medida.v3;
+        sumaWbgt = sumaWbgt + wbgtMedida;
+        numeroMedidas = numeroMedidas + 1;
+        if (medida.ts == ultimoInstante) {
+            wbgtUltimaMedida = wbgtMedida;
+        }
+    }
+}
+
+// Se redondea a 2 decimales antes de compararlo con los umbrales, para que
+// el nivel se decida con el mismo valor que se ve en el panel.
+var wbgtMediaHora = Math.round(sumaWbgt / numeroMedidas * 100) / 100.0;
+
+// --- Nivel de alerta ---------------------------------------------------------
+var indiceNivel = 0;
+foreach (umbral : UMBRALES_WBGT) {
+    if (wbgtMediaHora >= umbral) {
+        indiceNivel = indiceNivel + 1;
+    }
+}
+
+var densidadAlta = densidad >= DENSIDAD_ALTA;
+if (densidadAlta && indiceNivel < NIVEL_MAXIMO) {
+    indiceNivel = indiceNivel + 1;
+}
+
+// --- Resultado ---------------------------------------------------------------
+// Se guarda con la hora del último dato recibido (de la estación o de las
+// cámaras), no con la hora a la que se calcula.
+return {
+    "ts": ctx.latestTs,
+    "values": {
+        "wbgt": Math.round(wbgtUltimaMedida * 100) / 100.0,
+        "wbgt_media_hora": wbgtMediaHora,
+        "medidas_media_hora": numeroMedidas,
+        "densidad_alta": densidadAlta,
+        "nivel_actual": NIVELES[indiceNivel]
+    }
+};

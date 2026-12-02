@@ -9,7 +9,7 @@ MQTT. Hace cuatro pasos:
 2. Crea los activos Z1 a Z8, uno por zona, si no existen.
 3. Relaciona cada zona con sus dispositivos («Z1 contiene Z1-TG»…).
 4. Guarda los atributos de servidor:
-   - en cada cámara, la superficie de su área de medida (166,67 m²);
+   - en cada cámara, la superficie de su área de medida (166,6 m²);
    - en cada equipo de estación, el tiempo de inactividad (30 minutos).
 
 Se puede ejecutar varias veces: lo que ya existe no se vuelve a crear.
@@ -26,6 +26,7 @@ Máster Universitario en Industria 4.0, UNIR, 2026
 
 import argparse
 import logging
+import math
 
 import requests
 
@@ -53,8 +54,11 @@ registro = logging.getLogger(__name__)
 # Milisegundos que tiene un segundo, para el tiempo de inactividad.
 MILISEGUNDOS_POR_SEGUNDO: int = 1000
 
-# Decimales con los que se guarda la superficie del área de medida.
-DECIMALES_SUPERFICIE: int = 2
+# La superficie del área de medida se guarda con 1 decimal, redondeada
+# hacia abajo: 166,66… m² se guarda como 166,6 m². Si se redondeara hacia
+# arriba (166,67 m²), 500 personas darían 2,9999 personas/m² y la densidad
+# alta no se alcanzaría nunca. Con 166,6 m² dan 3,0012 personas/m².
+FACTOR_REDONDEO_SUPERFICIE: int = 10  # 10 para 1 decimal
 
 # Código con el que termina el programa si algo falla.
 CODIGO_SALIDA_ERROR: int = 1
@@ -126,7 +130,10 @@ def configurar_zona(
     inactividad_ms = int(
         INACTIVIDAD_ESTACIONES.total_seconds() * MILISEGUNDOS_POR_SEGUNDO
     )
-    superficie = round(SUPERFICIE_AREA_MEDIDA_M2, DECIMALES_SUPERFICIE)
+    superficie = (
+        math.floor(SUPERFICIE_AREA_MEDIDA_M2 * FACTOR_REDONDEO_SUPERFICIE)
+        / FACTOR_REDONDEO_SUPERFICIE
+    )
     relacionados = 0
 
     for equipo in EQUIPOS_ESTACION:
