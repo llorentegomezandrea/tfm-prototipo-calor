@@ -201,6 +201,7 @@ atributos (`python -m thingsboard.configuracion_zonas`).
 
 | Widget | Qué muestra |
 |---|---|
+| Hora de los datos (Markdown/HTML card) | La hora del último nivel calculado entre todas las zonas, para saber si los datos están al día |
 | Nivel de alerta actual por zona (Image Map) | El plano con cada zona coloreada según `nivel_actual`, su código en una etiqueta y, al pulsarla, su nombre, nivel, WBGT medio y densidad máxima |
 | Zonas del recinto (Entities table) | Una fila por zona: código, nombre, WBGT medio de la última hora, densidad máxima y nivel, este como etiqueta de color |
 | WBGT medio de la última hora por zona (Line chart) | Una línea por zona, con el eje de 15 a 35 °C y los umbrales de la Tabla 3 (25, 28 y 31 °C) |
@@ -215,6 +216,9 @@ Detalles de la configuración:
   icono transparente de 1 px y la etiqueta como función (recuadro blanco).
 - Colores de los niveles: verde `#2EA043`, amarillo `#F5C800`, naranja
   `#F07814` y rojo `#D71E1E`.
+- El panel ocupa siempre el alto de la pantalla (Auto fill height), y la
+  tabla tiene cabeceras cortas y filas de una línea, para que se vea bien
+  también en la pantalla de un portátil.
 - Periodo del panel: fijo, del 8 de julio de 2026 a las 00:00 al 12 de
   julio a las 03:00, el del festival simulado. Con el periodo por defecto
   (la última hora real) el gráfico saldría vacío.

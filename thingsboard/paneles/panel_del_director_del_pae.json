@@ -10,8 +10,8 @@
       "37d605ee-f56f-367f-931d-1fc7990b0c64": {
         "typeFullFqn": "system.image_map",
         "type": "latest",
-        "sizeX": 8.5,
-        "sizeY": 6,
+        "sizeX": 12,
+        "sizeY": 13,
         "config": {
           "datasources": [],
           "showTitle": true,
@@ -362,7 +362,7 @@
                   "label": "Zona",
                   "color": "#2196f3",
                   "settings": {
-                    "columnWidth": "60px",
+                    "columnWidth": "50px",
                     "useCellStyleFunction": false,
                     "cellStyleFunction": "",
                     "useCellContentFunction": false,
@@ -395,10 +395,10 @@
                 {
                   "name": "wbgt_media_hora",
                   "type": "timeseries",
-                  "label": "WBGT medio última hora (°C)",
+                  "label": "WBGT medio (°C)",
                   "color": "#2196f3",
                   "settings": {
-                    "columnWidth": "0px",
+                    "columnWidth": "120px",
                     "useCellStyleFunction": false,
                     "cellStyleFunction": "",
                     "useCellContentFunction": false,
@@ -413,10 +413,10 @@
                 {
                   "name": "densidad_maxima",
                   "type": "timeseries",
-                  "label": "Densidad máxima (personas/m²)",
+                  "label": "Densidad (p/m²)",
                   "color": "#2196f3",
                   "settings": {
-                    "columnWidth": "0px",
+                    "columnWidth": "120px",
                     "useCellStyleFunction": false,
                     "cellStyleFunction": "",
                     "useCellContentFunction": false,
@@ -431,10 +431,10 @@
                 {
                   "name": "nivel_actual",
                   "type": "timeseries",
-                  "label": "Nivel actual",
+                  "label": "Nivel",
                   "color": "#2196f3",
                   "settings": {
-                    "columnWidth": "0px",
+                    "columnWidth": "100px",
                     "useCellStyleFunction": false,
                     "cellStyleFunction": "",
                     "useCellContentFunction": true,
@@ -459,9 +459,9 @@
           "showTitleIcon": false,
           "titleIcon": "list",
           "iconColor": null,
-          "widgetCss": "/* Cabecera: fondo gris claro, texto en negrita y centrado */\n.mat-mdc-header-row {\n    background: #F2F4F7;\n}\n.mat-mdc-header-cell {\n    font-weight: 600;\n    color: #333333;\n    justify-content: center;\n    text-align: center;\n}\n\n/* Celdas: datos centrados */\n.mat-mdc-cell {\n    justify-content: center;\n    text-align: center;\n}\n\n/* Filas alternas con un gris muy suave, para seguir cada fila */\n.mat-mdc-row:nth-child(even) {\n    background: #FAFBFC;\n}"
+          "widgetCss": "/* Cabecera: fondo gris claro, texto en negrita y centrado */\n.mat-mdc-header-row {\n    background: #F2F4F7;\n}\n.mat-mdc-header-cell {\n    font-weight: 600;\n    color: #333333;\n    justify-content: center;\n    text-align: center;\n}\n\n/* Celdas: datos centrados */\n.mat-mdc-cell {\n    justify-content: center;\n    text-align: center;\n}\n\n/* Filas alternas con un gris muy suave, para seguir cada fila */\n.mat-mdc-row:nth-child(even) {\n    background: #FAFBFC;\n}\n\n/* Filas más compactas y nombres en una sola línea, para pantallas pequeñas */\n.mat-mdc-row {\n    height: 40px;\n}\n.mat-mdc-cell {\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}"
         },
-        "row": 0,
+        "row": 1,
         "col": 12,
         "id": "e6d43318-822a-4085-b639-4b0d3c48b3b1"
       },
@@ -880,9 +880,69 @@
             "displayTypePrefix": true
           }
         },
-        "row": 7,
+        "row": 8,
         "col": 12,
         "id": "62c8089e-b8c3-45ed-af0d-0e47b70836d6"
+      },
+      "d96e9644-d382-4e0f-8f3c-8a3b65ba7eba": {
+        "typeFullFqn": "system.cards.markdown_card",
+        "type": "latest",
+        "sizeX": 12,
+        "sizeY": 1,
+        "config": {
+          "datasources": [
+            {
+              "type": "entity",
+              "name": null,
+              "entityAliasId": "a64bdd18-ca61-e8cc-c340-e3a3557f6130",
+              "filterId": null,
+              "dataKeys": [
+                {
+                  "name": "nivel_actual",
+                  "type": "timeseries",
+                  "label": "nivel_actual",
+                  "color": "#2196f3",
+                  "settings": {},
+                  "aggregationType": null,
+                  "units": null,
+                  "decimals": null,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
+                }
+              ],
+              "alarmFilterConfig": {
+                "statusList": [
+                  "ACTIVE"
+                ]
+              }
+            }
+          ],
+          "showTitle": false,
+          "backgroundColor": "#fff",
+          "color": "rgba(0, 0, 0, 0.87)",
+          "padding": "0px",
+          "settings": {
+            "useMarkdownTextFunction": true,
+            "markdownTextPattern": "",
+            "markdownTextFunction": "// Hora de los datos que muestra el panel: la del último nivel calculado\n// entre todas las zonas. Así el director sabe si los datos están al día.\nvar ultimaHora = 0;\nfor (var i = 0; i < data.length; i++) {\n    var hora = data[i]['nivel_actual|ts'];\n    if (hora && hora > ultimaHora) {\n        ultimaHora = hora;\n    }\n}\nif (!ultimaHora) {\n    return '<div class=\"hora-datos\">Todavía no hay datos</div>';\n}\nvar fecha = new Date(ultimaHora);\nvar opciones = {timeZone: 'Europe/Madrid'};\nvar textoHora = fecha.toLocaleTimeString('es-ES', Object.assign(\n    {hour: '2-digit', minute: '2-digit'}, opciones));\nvar textoDia = fecha.toLocaleDateString('es-ES', Object.assign(\n    {day: '2-digit', month: '2-digit', year: 'numeric'}, opciones));\nreturn '<div class=\"hora-datos\">Datos de las <b>' + textoHora\n    + '</b> del ' + textoDia + '</div>';",
+            "applyDefaultMarkdownStyle": false,
+            "markdownCss": ".hora-datos {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    height: 100%;\n    font-size: 18px;\n    color: #333333;\n}\n.hora-datos b {\n    font-size: 22px;\n    margin: 0 6px;\n}"
+          },
+          "title": "Hora de los datos",
+          "showTitleIcon": false,
+          "dropShadow": true,
+          "enableFullscreen": false,
+          "widgetStyle": {},
+          "titleStyle": {
+            "fontSize": "16px",
+            "fontWeight": 400
+          },
+          "showLegend": false,
+          "actions": {}
+        },
+        "row": 0,
+        "col": 12,
+        "id": "d96e9644-d382-4e0f-8f3c-8a3b65ba7eba"
       }
     },
     "states": {
@@ -894,20 +954,26 @@
             "widgets": {
               "37d605ee-f56f-367f-931d-1fc7990b0c64": {
                 "sizeX": 12,
-                "sizeY": 12,
+                "sizeY": 13,
                 "row": 0,
                 "col": 0
               },
               "e6d43318-822a-4085-b639-4b0d3c48b3b1": {
                 "sizeX": 12,
                 "sizeY": 7,
-                "row": 0,
+                "row": 1,
                 "col": 12
               },
               "62c8089e-b8c3-45ed-af0d-0e47b70836d6": {
                 "sizeX": 12,
                 "sizeY": 5,
-                "row": 7,
+                "row": 8,
+                "col": 12
+              },
+              "d96e9644-d382-4e0f-8f3c-8a3b65ba7eba": {
+                "sizeX": 12,
+                "sizeY": 1,
+                "row": 0,
                 "col": 12
               }
             },
@@ -917,7 +983,8 @@
               "columns": 24,
               "margin": 10,
               "outerMargin": true,
-              "backgroundSizeMode": "100%"
+              "backgroundSizeMode": "100%",
+              "autoFillHeight": true
             }
           }
         }
