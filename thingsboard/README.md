@@ -68,6 +68,7 @@ python -m thingsboard.configuracion_zonas
 | Perfil de activo | `Zona` |
 | Activos | `Z1` a `Z8`, con el nombre de la zona como etiqueta |
 | Relaciones | `Contains`, de cada zona a sus 3 equipos de estación y sus cámaras (44 en total) |
+| Atributos de servidor de cada zona | `contorno_plano`: su contorno sobre el plano del panel; `etiqueta_x` y `etiqueta_y`: el punto de su etiqueta (de `configuracion/plano_recinto.py`) |
 | Atributo de servidor de cada cámara | `superficie_area_medida_m2` = 166,6 (500/3 redondeado hacia abajo, para que 500 personas den 3,0012 personas/m²) |
 | Atributo de servidor de cada equipo de estación | `inactivityTimeout` = 1 800 000 ms (30 minutos) |
 
@@ -171,6 +172,52 @@ Guarda en la zona `wbgt`, `wbgt_media_hora`, `medidas_media_hora`,
   enviar un periodo anterior al último enviado, los campos calculados no
   lo tienen en cuenta. Cada prueba se hace con un periodo posterior al de
   la anterior.
+
+## Plano del panel
+
+`paneles/plano_recinto_mad_cool_2026.png` es la imagen de fondo del panel
+del director (1040 × 840 px). Es el plano oficial del Mad Cool Festival 2026
+(publicado en su cuenta de Instagram), recortado al recinto, sin los restos
+del título y de los logotipos de los bordes, con el 15 % del color y
+mezclado un 45 % con blanco, para que destaquen los colores de los niveles.
+
+Los contornos de las zonas se pasaron a este plano desde la figura de la
+ubicación de los dispositivos del apartado 4.2.2.3, que usa el mismo plano:
+se buscaron los puntos comunes de las dos imágenes (908 coincidencias) y se
+calculó la equivalencia entre ellas.
+
+La etiqueta de cada zona va en el punto de dentro de la zona más alejado de
+sus bordes (calculado con la biblioteca shapely, solo para preparar
+`plano_recinto.py`). ThingsBoard pone la etiqueta de un polígono en su centro
+geométrico, que en la Zona central caía sobre el borde con The Loop.
+
+## Panel del director
+
+`paneles/panel_del_director_del_pae.json` es el panel «Panel del director
+del PAE» de la versión 1, exportado de ThingsBoard. Se importa en
+**Dashboards → + → Import dashboard**. Lleva dentro la imagen del plano, así
+que no hay que subirla aparte. Necesita que existan las zonas y sus
+atributos (`python -m thingsboard.configuracion_zonas`).
+
+| Widget | Qué muestra |
+|---|---|
+| Nivel de alerta actual por zona (Image Map) | El plano con cada zona coloreada según `nivel_actual`, su código en una etiqueta y, al pulsarla, su nombre, nivel, WBGT medio y densidad máxima |
+| Zonas del recinto (Entities table) | Una fila por zona: código, nombre, WBGT medio de la última hora, densidad máxima y nivel, este como etiqueta de color |
+| WBGT medio de la última hora por zona (Line chart) | Una línea por zona, con el eje de 15 a 35 °C y los umbrales de la Tabla 3 (25, 28 y 31 °C) |
+
+Detalles de la configuración:
+
+- Alias `Zonas`: los activos del tipo `Zona` (las ocho).
+- Polígonos: clave `contorno_plano` (atributo); color con una función de
+  JavaScript según `nivel_actual`, con transparencia para que se vea el
+  plano; borde gris oscuro de 2 px.
+- Etiquetas: marcadores en `etiqueta_x` y `etiqueta_y` (atributos), con el
+  icono transparente de 1 px y la etiqueta como función (recuadro blanco).
+- Colores de los niveles: verde `#2EA043`, amarillo `#F5C800`, naranja
+  `#F07814` y rojo `#D71E1E`.
+- Periodo del panel: fijo, del 8 de julio de 2026 a las 00:00 al 12 de
+  julio a las 03:00, el del festival simulado. Con el periodo por defecto
+  (la última hora real) el gráfico saldría vacío.
 
 ## Comprobación
 
