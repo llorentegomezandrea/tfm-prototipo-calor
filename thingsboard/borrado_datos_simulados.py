@@ -4,7 +4,15 @@ Borrado de los datos simulados en ThingsBoard.
 Deja ThingsBoard listo para repetir una simulación desde una hora dada.
 ThingsBoard no acepta datos más antiguos que los últimos que tiene, así que
 para volver a simular un periodo hay que borrar antes lo que ya se envió.
-Hace cinco pasos:
+Los datos pasan por tres capas de campos calculados, y cada capa usa lo
+que escribe la anterior:
+
+- Capa 1. El campo de cada cámara calcula su densidad (clave densidad).
+- Capa 2. Los campos de cada zona agrupan los datos de sus dispositivos
+  (temperaturas y densidad_maxima).
+- Capa 3. El campo del nivel de cada zona calcula el nivel de alerta.
+
+El programa limpia las capas de abajo arriba:
 
 1. Guarda un valor inicial de 0 en cada clave que usan los campos
    calculados, con una hora 2 horas anterior al inicio de la simulación.
@@ -12,27 +20,29 @@ Hace cinco pasos:
    de las 8 zonas. El último valor de cada clave pasa a ser el anterior que
    quede, que es el valor inicial. No toca los atributos, las relaciones,
    los campos calculados ni el panel.
-3. Reinicia la memoria de todos los campos calculados, para que lean los
-   valores iniciales. ThingsBoard solo la reinicia si cambian los
-   argumentos del campo. Por eso cada campo se guarda dos veces: primero
-   con los valores por defecto escritos de otra forma («0» pasa a «0.0»),
-   que es el mismo número, y después otra vez como estaba.
-4. Al reiniciarse, los campos de las zonas (los que agrupan los datos de
-   sus dispositivos) calculan una vez y guardan el resultado con la hora
-   actual. Este paso borra esos datos de las zonas y reinicia solo el
-   campo del nivel, que es el que los usa.
-5. Comprueba que no ha quedado ningún dato posterior a la hora inicial. Si
-   queda alguno en las zonas, repite el paso 4, como mucho tres veces.
+3. Capa 1. Reinicia el campo de las cámaras y borra lo que haya quedado
+   después en los dispositivos.
+4. Capa 2. Reinicia los campos que agrupan los datos de cada zona y borra
+   lo que hayan escrito en las zonas.
+5. Capa 3. Reinicia el campo del nivel.
+6. Comprueba que no ha quedado ningún dato posterior a la hora inicial. Si
+   queda alguno, repite desde la capa más baja que lo tenga, como mucho
+   tres veces.
 
-Entre paso y paso espera 20 segundos. Los campos de las zonas calculan como
-mucho una vez cada 10 segundos y siguen escribiendo un rato después de cada
-cambio.
+Tres detalles importan:
 
-El orden importa. Si una clave se queda sin ningún valor, aunque sea un
-momento, ThingsBoard pone a los campos calculados su valor por defecto con
-la hora actual, calculan resultados con esa hora y después rechazan los
-datos de julio por ser más antiguos. Por eso primero se guarda el valor
-inicial y después se borra solo lo posterior.
+- Primero el valor inicial y después el borrado. Si una clave se queda sin
+  ningún valor, aunque sea un momento, ThingsBoard pone a los campos
+  calculados su valor por defecto con la hora actual, calculan resultados
+  con esa hora y después rechazan los datos de julio por ser más antiguos.
+- Reiniciar un campo es guardarlo dos veces. ThingsBoard solo reinicia su
+  memoria si cambian sus argumentos, así que primero se guarda con los
+  valores por defecto escritos de otra forma («0» pasa a «0.0»), que es el
+  mismo número, y después otra vez como estaba.
+- Borrar o reiniciar una capa hace que la capa de encima calcule con la
+  hora actual. Por eso se limpia de abajo arriba y se espera 20 segundos
+  tras cada borrado y cada reinicio (los campos de las zonas calculan como
+  mucho una vez cada 10 segundos).
 
 Se ejecuta desde la raíz del repositorio, con ThingsBoard arrancado y el
 archivo .env relleno, por ejemplo:
@@ -86,13 +96,17 @@ PALABRA_CONFIRMACION: str = "BORRAR"
 # ThingsBoard termine de procesar todo antes del paso siguiente.
 ESPERA_PROCESADO_S: int = 20
 
-# Veces que se repite el paso 4 si quedan datos posteriores en las zonas.
+# Veces que se repite la limpieza si quedan datos posteriores.
 INTENTOS_MAXIMOS: int = 3
 
 # Tipo de los campos calculados que agrupan los datos de los dispositivos de
-# cada zona. Al reiniciarse escriben en la zona con la hora actual, así que
-# en el paso 4 no se reinician.
+# cada zona.
 TIPO_AGRUPACION: str = "RELATED_ENTITIES_AGGREGATION"
+
+# Capas de campos calculados, de abajo arriba.
+GRUPO_CAMARAS: str = "camaras"
+GRUPO_ZONAS: str = "zonas"
+GRUPO_NIVEL: str = "nivel"
 
 # Formato de la hora de los datos que quedan, en los avisos.
 FORMATO_HORA_AVISO: str = "%d/%m/%Y %H:%M:%S"
@@ -211,24 +225,33 @@ def cambiar_valores_por_defecto(campo: dict) -> tuple[dict, int]:
     return copia, cambiados
 
 
+def grupo_campo(campo: dict) -> str:
+    """Devuelve la capa de un campo calculado: «camaras», «zonas» o «nivel».
+
+    - Campos de un perfil de dispositivo: «camaras» (capa 1).
+    - Campos que agrupan los datos de los dispositivos de una zona:
+      «zonas» (capa 2).
+    - El resto de campos de un perfil de activo: «nivel» (capa 3).
+    """
+    if campo["entityId"]["entityType"] != "ASSET_PROFILE":
+        return GRUPO_CAMARAS
+    if campo["type"] == TIPO_AGRUPACION:
+        return GRUPO_ZONAS
+    return GRUPO_NIVEL
+
+
 def reiniciar_campos_calculados(
-    cliente: ClienteThingsBoard, solo_nivel: bool = False,
+    cliente: ClienteThingsBoard, grupo: str,
 ) -> None:
-    """Pasos 3 y 4. Reinicia la memoria de los campos calculados.
+    """Reinicia la memoria de los campos calculados de una capa.
 
     Guarda el campo con los valores por defecto escritos de otra forma y
     después lo vuelve a guardar como estaba. Los dos guardados cambian los
     argumentos, así que ThingsBoard reinicia la memoria las dos veces.
-
-    Args:
-        solo_nivel: si es True, solo reinicia los campos de las zonas que no
-            agrupan datos de dispositivos, es decir, el del nivel de alerta.
     """
     for resumen in cliente.campos_calculados():
         original = cliente.campo_calculado(resumen["id"]["id"])
-        de_zona = original["entityId"]["entityType"] == "ASSET_PROFILE"
-        agrupa = original["type"] == TIPO_AGRUPACION
-        if solo_nivel and (not de_zona or agrupa):
+        if grupo_campo(original) != grupo:
             continue
         cambiado, cambiados = cambiar_valores_por_defecto(original)
         if not cambiados:
@@ -250,7 +273,7 @@ def reiniciar_campos_calculados(
 def datos_posteriores(
     cliente: ClienteThingsBoard, id_entidad: dict, hora_ms: int,
 ) -> dict[str, int]:
-    """Paso 5. Devuelve las claves con algún dato posterior a la hora.
+    """Devuelve las claves con algún dato posterior a la hora.
 
     Returns:
         La hora en milisegundos del último dato de cada una de esas claves.
@@ -264,6 +287,32 @@ def datos_posteriores(
         for clave, valores in ultimos.items()
         if valores and valores[0]["ts"] > hora_ms
     }
+
+
+def borrar_lo_que_quede(
+    cliente: ClienteThingsBoard, entidades: dict[str, dict], hora_ms: int,
+) -> int:
+    """Borra solo las claves que tienen datos posteriores a la hora.
+
+    Así no se avisa a los campos calculados de claves que no han cambiado.
+
+    Returns:
+        El número de entidades en las que se ha borrado algo.
+    """
+    borradas = 0
+    for nombre, id_entidad in entidades.items():
+        claves = datos_posteriores(cliente, id_entidad, hora_ms)
+        if claves:
+            borrar_datos_posteriores(
+                cliente, nombre, id_entidad, hora_ms, list(claves),
+            )
+            borradas += 1
+    return borradas
+
+
+def esperar(segundos: int = 0) -> None:
+    """Espera a que ThingsBoard termine de procesar el último cambio."""
+    time.sleep(segundos or ESPERA_PROCESADO_S)
 
 
 def hora_legible(hora_ms: int) -> str:
@@ -357,38 +406,52 @@ def main() -> None:
             hora_inicial.strftime("%d/%m/%Y %H:%M"),
         )
 
-        for nombre, id_entidad in entidades.items():
-            borrar_datos_posteriores(
-                cliente, nombre, id_entidad, hora_inicial_ms,
-            )
-        registro.info(
-            "Paso 2: datos posteriores borrados en %d dispositivos y %d "
-            "zonas. Espera de %d s",
-            len(dispositivos), len(zonas), ESPERA_PROCESADO_S,
-        )
-        time.sleep(ESPERA_PROCESADO_S)
-
-        reiniciar_campos_calculados(cliente)
-        registro.info(
-            "Paso 3: campos calculados reiniciados. Espera de %d s",
-            ESPERA_PROCESADO_S,
-        )
-        time.sleep(ESPERA_PROCESADO_S)
-
+        dispositivos_ids = {
+            nombre: datos[0] for nombre, datos in dispositivos.items()
+        }
         problemas: dict[str, dict[str, int]] = {}
+        # Capa desde la que hay que limpiar: 0 = todo, 2 = solo las zonas.
+        desde_capa = 0
         for intento in range(1, INTENTOS_MAXIMOS + 1):
-            for nombre, id_zona in zonas.items():
-                borrar_datos_posteriores(
-                    cliente, nombre, id_zona, hora_inicial_ms,
+            if desde_capa == 0:
+                for nombre, id_entidad in entidades.items():
+                    borrar_datos_posteriores(
+                        cliente, nombre, id_entidad, hora_inicial_ms,
+                    )
+                registro.info(
+                    "Paso 2 (intento %d): datos posteriores borrados en %d "
+                    "dispositivos y %d zonas", intento, len(dispositivos),
+                    len(zonas),
                 )
-            time.sleep(ESPERA_PROCESADO_S)
-            reiniciar_campos_calculados(cliente, solo_nivel=True)
+                esperar()
+
+                reiniciar_campos_calculados(cliente, GRUPO_CAMARAS)
+                esperar()
+                n = borrar_lo_que_quede(
+                    cliente, dispositivos_ids, hora_inicial_ms,
+                )
+                registro.info(
+                    "Paso 3 (intento %d): capa de las cámaras reiniciada; "
+                    "borrado lo que quedaba en %d dispositivos", intento, n,
+                )
+                esperar()
+
+                reiniciar_campos_calculados(cliente, GRUPO_ZONAS)
+                esperar()
+
+            n = borrar_lo_que_quede(cliente, zonas, hora_inicial_ms)
             registro.info(
-                "Paso 4 (intento %d): datos de las zonas borrados y campo "
-                "del nivel reiniciado. Espera de %d s",
-                intento, ESPERA_PROCESADO_S,
+                "Paso 4 (intento %d): capa de las zonas limpia; borrado lo "
+                "que quedaba en %d zonas", intento, n,
             )
-            time.sleep(ESPERA_PROCESADO_S)
+            esperar()
+
+            reiniciar_campos_calculados(cliente, GRUPO_NIVEL)
+            registro.info(
+                "Paso 5 (intento %d): campo del nivel reiniciado. Espera de "
+                "%d s", intento, ESPERA_PROCESADO_S,
+            )
+            esperar()
 
             problemas = {
                 nombre: claves
@@ -396,11 +459,13 @@ def main() -> None:
                 if (claves := datos_posteriores(cliente, id_entidad,
                                                 hora_inicial_ms))
             }
-            if not problemas or not set(problemas) <= set(zonas):
+            if not problemas:
                 break
+            desde_capa = 2 if set(problemas) <= set(zonas) else 0
             registro.info(
-                "Paso 5 (intento %d): quedan datos posteriores en %d "
-                "zonas; se repite el paso 4", intento, len(problemas),
+                "Paso 6 (intento %d): quedan datos posteriores en %d "
+                "entidades; se repite desde %s", intento, len(problemas),
+                "las zonas" if desde_capa == 2 else "el paso 2",
             )
             for nombre, claves in problemas.items():
                 registro.debug(
@@ -420,9 +485,9 @@ def main() -> None:
                 ", ".join(f"{clave} ({hora_legible(hora)})"
                           for clave, hora in claves.items()),
             )
-        registro.warning("Paso 5: revisa estos datos antes de simular")
+        registro.warning("Paso 6: revisa estos datos antes de simular")
     else:
-        registro.info("Paso 5: no queda ningún dato posterior")
+        registro.info("Paso 6: no queda ningún dato posterior")
         registro.info(
             "Listo. Ya puedes simular desde el %s",
             inicio.strftime("%d/%m/%Y %H:%M"),
