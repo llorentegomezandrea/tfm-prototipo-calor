@@ -155,7 +155,8 @@ fuera), `wbgt` 28,7, `wbgt_media_hora` 28,38 y `nivel_actual` Naranja con
 densidad 2,5; Rojo con densidad 3,2.
 
 Guarda en la zona `wbgt`, `wbgt_media_hora`, `medidas_media_hora`,
-`densidad_alta` y `nivel_actual` (Verde, Amarillo, Naranja o Rojo).
+`densidad_alta`, `nivel_actual` (Verde, Amarillo, Naranja o Rojo) y
+`nivel_codigo` (el mismo nivel como número, de 0 a 3).
 
 ### Limitaciones de los campos calculados en el prototipo
 
@@ -229,12 +230,42 @@ Detalles de la configuración:
 - La densidad de la tabla se trunca a 2 decimales, no se redondea. Así
   «3.00» solo sale cuando la densidad llega de verdad a 3 p/m² (2,9952 sale
   «2.99»; redondeada saldría «3.00» sin subir el nivel).
+- Distribución (24 columnas): el plano a la izquierda (10 columnas); a la
+  derecha, la hora, la tabla y debajo los dos gráficos, el del WBGT más
+  estrecho (5 columnas) y el de densidad más ancho (9), porque es en el que
+  las zonas se separan.
 - El panel ocupa siempre el alto de la pantalla (Auto fill height), y la
   tabla tiene cabeceras cortas y filas de una línea, para que se vea bien
   también en la pantalla de un portátil.
 - Periodo del panel: fijo, del 8 de julio de 2026 a las 00:00 al 12 de
   julio a las 03:00, el del festival simulado. Con el periodo por defecto
   (la última hora real) el gráfico saldría vacío.
+
+## Panel de análisis del festival
+
+`paneles/panel_de_analisis_del_festival.json` es el mismo panel, pensado para
+revisar el festival después y no para seguirlo en directo. Se importa igual
+y tiene los mismos widgets, con estos cambios:
+
+- El plano, la tabla y el recuadro de arriba enseñan el **periodo elegido**
+  en el selector del periodo del panel, no el último valor. Sus claves
+  llevan la agregación Max: en los widgets de últimos valores, ThingsBoard
+  reduce cada clave a un valor del periodo. Si se elige, por ejemplo, del
+  08/07 18:00 al 08/07 19:00, se ve el peor nivel de cada zona en esa hora;
+  con el festival entero, el peor nivel de cada zona en todo el festival.
+- El nivel se lee de `nivel_codigo` (0 verde, 1 amarillo, 2 naranja, 3
+  rojo) y no de `nivel_actual`, porque el máximo de un texto sería
+  alfabético («Verde» va después de «Rojo»).
+- La tabla enseña el WBGT medio más alto, la densidad más alta y el peor
+  nivel del periodo («WBGT medio máx.», «Densidad máx.», «Peor nivel»).
+- El recuadro de arriba dice el periodo («Peor nivel entre las 18:00 del
+  08/07/2026 y las 19:00 del 08/07/2026»).
+- Los dos gráficos tienen su propio periodo, fijo, y enseñan siempre el
+  festival entero.
+
+Necesita datos simulados con `nivel_codigo`, es decir, con el script del
+nivel que lo incluye. Con datos anteriores, el plano sale gris y el peor
+nivel, «—».
 
 ## Repetir una simulación
 
@@ -245,21 +276,25 @@ volver a simular un periodo ya enviado, primero se borran los datos:
 python -m thingsboard.borrado_datos_simulados --inicio "2026-07-08 00:00"
 ```
 
-El programa pide escribir BORRAR y hace cinco pasos, con una espera de 20
-segundos entre uno y otro:
+El programa pide escribir BORRAR. Los datos pasan por tres capas de campos
+calculados (1: densidad de cada cámara; 2: temperaturas y densidad máxima
+de cada zona, que agrupan los datos de sus dispositivos; 3: nivel de cada
+zona), y el programa las limpia de abajo arriba, con una espera de 20
+segundos tras cada borrado y cada reinicio:
 
 1. Guarda un valor inicial de 0 en cada clave que usan los campos
    calculados, 2 horas antes del inicio.
 2. Borra todos los datos posteriores de los 44 dispositivos y las 8 zonas.
    El último valor de cada clave pasa a ser ese valor inicial (opción
    `rewriteLatestIfDeleted` de la API).
-3. Reinicia la memoria de los cuatro campos calculados.
-4. Borra lo que los campos de las zonas han escrito al reiniciarse, que
-   lleva la hora actual, y reinicia solo el campo del nivel.
-5. Comprueba que no queda ningún dato posterior. Si queda alguno en las
-   zonas, repite el paso 4, como mucho tres veces.
+3. Reinicia el campo de las cámaras y borra lo que haya quedado en los
+   dispositivos.
+4. Reinicia los campos de las zonas y borra lo que hayan escrito.
+5. Reinicia el campo del nivel.
+6. Comprueba que no queda ningún dato posterior. Si queda alguno, repite
+   desde la capa más baja que lo tenga, como mucho tres veces.
 
-Tarda unos dos minutos. Cada detalle responde a un fallo que apareció al
+Tarda unos tres minutos. Cada detalle responde a un fallo que apareció al
 probarlo:
 
 - **Primero el valor inicial y después el borrado.** Si una clave se queda
@@ -278,11 +313,16 @@ probarlo:
   pasa a «0.0», el mismo número) y después como estaba. Sin esto, el campo
   del nivel siguió con la densidad por defecto con la hora del borrado y Z1
   no pasó a amarillo con densidad alta.
-- **El paso 4.** Al reiniciarse, los campos que agrupan los datos de los
-  dispositivos de cada zona calculan una vez y guardan el resultado en la
-  zona con la hora actual, y el campo del nivel calcula detrás. Si se
-  reinician todos otra vez, vuelve a pasar. Por eso en el paso 4 solo se
-  reinicia el campo del nivel, que no escribe datos que use otro campo.
+- **De abajo arriba.** Borrar datos de una capa hace que la de encima
+  calcule con la hora actual. En la quinta versión, al preparar el festival
+  completo, el borrado del paso 2 dejó la densidad de las 20 cámaras con la
+  hora actual y el programa ya no volvía a limpiar los dispositivos. Por
+  eso ahora cada capa se reinicia y se limpia antes de pasar a la
+  siguiente.
+- **El nivel, al final y solo.** Al reiniciarse, los campos de las zonas
+  guardan un resultado con la hora actual, y el campo del nivel calcula
+  detrás. Por eso se borra lo que escriben y después se reinicia solo el
+  campo del nivel, que no escribe datos que use otro campo.
 
 ## Comprobación
 

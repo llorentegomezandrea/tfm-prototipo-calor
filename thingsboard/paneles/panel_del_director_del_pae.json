@@ -2508,34 +2508,34 @@
           "main": {
             "widgets": {
               "37d605ee-f56f-367f-931d-1fc7990b0c64": {
-                "sizeX": 12,
+                "sizeX": 10,
                 "sizeY": 13,
                 "row": 0,
                 "col": 0
               },
               "e6d43318-822a-4085-b639-4b0d3c48b3b1": {
-                "sizeX": 12,
+                "sizeX": 14,
                 "sizeY": 7,
                 "row": 1,
-                "col": 12
+                "col": 10
               },
               "62c8089e-b8c3-45ed-af0d-0e47b70836d6": {
-                "sizeX": 6,
+                "sizeX": 5,
                 "sizeY": 5,
                 "row": 8,
-                "col": 12
+                "col": 10
               },
               "d96e9644-d382-4e0f-8f3c-8a3b65ba7eba": {
-                "sizeX": 12,
+                "sizeX": 14,
                 "sizeY": 1,
                 "row": 0,
-                "col": 12
+                "col": 10
               },
               "67613267-82ae-4b2f-9857-f94c2957c163": {
-                "sizeX": 6,
+                "sizeX": 9,
                 "sizeY": 5,
                 "row": 8,
-                "col": 18
+                "col": 15
               }
             },
             "gridSettings": {
