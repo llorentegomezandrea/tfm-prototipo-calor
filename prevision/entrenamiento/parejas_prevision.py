@@ -9,7 +9,8 @@ Contiene:
 
 - La ficha de una pareja.
 - La formación de las parejas con la previsión y el WBGT medido.
-- La lectura y escritura de los archivos CSV.
+- La lectura y escritura de los archivos CSV, y el añadido de una pareja
+  cada hora durante el festival.
 
 Ejemplo de una fila del archivo de la zona 1:
 
@@ -151,20 +152,41 @@ def guardar_parejas(codigo_zona: str, parejas: list[Pareja]) -> Path:
         escritor = csv.writer(archivo)
         escritor.writerow(COLUMNAS)
         for pareja in parejas:
-            escritor.writerow([
-                pareja.hora.strftime(FORMATO_FECHA_HORA),
-                pareja.temperatura_aire_c,
-                pareja.humedad_relativa_pct,
-                pareja.velocidad_viento_m_s,
-                pareja.radiacion_solar_w_m2,
-                pareja.wbgt_medido_c,
-                pareja.origen,
-            ])
+            escritor.writerow(fila_de_la_pareja(pareja))
     registro.debug(
         "%s: %d parejas guardadas en %s", codigo_zona, len(parejas),
         ruta.relative_to(RAIZ_REPOSITORIO),
     )
     return ruta
+
+
+def fila_de_la_pareja(pareja: Pareja) -> list:
+    """Devuelve los valores de una pareja en el orden de las columnas."""
+    return [
+        pareja.hora.strftime(FORMATO_FECHA_HORA),
+        pareja.temperatura_aire_c,
+        pareja.humedad_relativa_pct,
+        pareja.velocidad_viento_m_s,
+        pareja.radiacion_solar_w_m2,
+        pareja.wbgt_medido_c,
+        pareja.origen,
+    ]
+
+
+def anadir_pareja(codigo_zona: str, pareja: Pareja) -> None:
+    """Añade una pareja al final del archivo de una zona.
+
+    Si el archivo no existe, lo crea con la fila de los nombres de las
+    columnas.
+    """
+    ruta = ruta_parejas(codigo_zona)
+    nuevo = not ruta.exists()
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    with ruta.open("a", newline="", encoding="utf-8") as archivo:
+        escritor = csv.writer(archivo)
+        if nuevo:
+            escritor.writerow(COLUMNAS)
+        escritor.writerow(fila_de_la_pareja(pareja))
 
 
 def leer_parejas(codigo_zona: str) -> list[Pareja]:

@@ -10,6 +10,7 @@ por temas. Contiene:
 - camaras.py, con los supuestos del recuento de personas de las cámaras.
 - modelo_liljegren.py, con los parámetros del modelo de Liljegren.
 - mqtt.py, con la conexión con Mosquitto y los temas MQTT.
+- prevision.py, con los valores del programa de previsión (versión 2).
 - plataforma_thingsboard.py, con los nombres y atributos que se crean en
   ThingsBoard.
 - plano_recinto.py, con la imagen del plano del panel y el contorno de

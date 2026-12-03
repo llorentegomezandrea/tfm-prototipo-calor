@@ -63,3 +63,23 @@ miden las estaciones en el montaje, simulado con el mismo código que el
 programa de simulación. Guarda las parejas de cada zona en
 `datos/parejas_prevision/` y su modelo en `datos/modelos_prevision/` (ver
 `datos/README.md`).
+
+Durante el festival, el programa de previsión se ejecuta a la vez que la
+simulación, en otra terminal. Escucha en Mosquitto las medidas de las
+estaciones y, con cada hora en punto, guarda la pareja de esa hora, corrige la
+previsión con lo medido, prevé el WBGT, la densidad y el nivel de las 24 horas
+siguientes y los publica en Mosquitto (tema `prevision/zonas/Z1` …
+`prevision/zonas/Z8`). A las 05:00 vuelve a entrenar el modelo de cada zona
+con todas las parejas.
+
+```bash
+# Terminal 1 (después de entrenar el modelo inicial)
+python -m prevision.ejecutar_prevision
+# Terminal 2
+python -m simulacion.ejecutar_simulacion --velocidad 30
+```
+
+Los valores del programa (corrección, hora del reentrenamiento, umbral de los
+fallos…) están en `configuracion/prevision.py`, explicados uno a uno. Todo lo
+previsto se guarda en `registros/previsiones_emitidas_<fecha>.csv`, para
+medir después el error de la previsión.
