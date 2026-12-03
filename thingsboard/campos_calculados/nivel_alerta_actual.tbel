@@ -7,7 +7,10 @@
 // - La media del WBGT de la última hora, que es la que decide el nivel.
 // - Si la densidad es alta (3 personas/m² o más).
 // - El nivel de la zona según la Tabla 3, que sube un grado con densidad
-//   alta, hasta el rojo.
+//   alta, hasta el rojo. Se guarda como texto (nivel_actual) y como número
+//   (nivel_codigo: 0 verde, 1 amarillo, 2 naranja, 3 rojo). El número es el
+//   que usa el panel para buscar el peor nivel de un periodo, porque con
+//   texto el máximo sería alfabético.
 //
 // Argumentos (los guarda en la zona el campo «Temperaturas de la zona» y el
 // campo «Densidad de la zona»):
@@ -106,6 +109,7 @@ return {
         "wbgt_media_hora": wbgtMediaHora,
         "medidas_media_hora": numeroMedidas,
         "densidad_alta": densidadAlta,
-        "nivel_actual": NIVELES[indiceNivel]
+        "nivel_actual": NIVELES[indiceNivel],
+        "nivel_codigo": indiceNivel
     }
 };
