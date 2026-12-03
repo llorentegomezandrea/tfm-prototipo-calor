@@ -8,7 +8,8 @@ simulador. Contiene:
 - La comprobación de que no falta ningún valor.
 - El paso de los datos de cada hora a datos con la frecuencia de envío de
   las estaciones WBGT (cada 10 minutos), del 08/07/2026 a las 00:00 al
-  12/07/2026 a las 03:00.
+  12/07/2026 a las 03:00, o en los instantes que se indiquen (p. ej., los
+  días de montaje, para el programa de previsión).
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
 riesgo por estrés térmico en festivales al aire libre».
@@ -115,15 +116,20 @@ def comprobar_valores(nombre: str, valores: list[float | None]) -> None:
 
 def preparar_datos_meteorologicos(
     datos_horarios: dict,
+    instantes: list[datetime] | None = None,
 ) -> list[DatosMeteorologicos]:
     """Pasa los datos horarios de Open-Meteo a la frecuencia de envío.
 
     Args:
         datos_horarios: la respuesta de Open-Meteo, tal como llega.
+        instantes: instantes en los que se calcula el tiempo. Si no se
+            indican, los de la simulación del festival, cada 10 minutos.
 
     Returns:
-        Una ficha con el tiempo en cada instante simulado.
+        Una ficha con el tiempo en cada instante.
     """
+    if instantes is None:
+        instantes = instantes_de_la_simulacion(INTERVALO_ESTACIONES)
     horario = datos_horarios["hourly"]
     for variable in VARIABLES:
         comprobar_valores(variable, horario[variable])
@@ -146,7 +152,7 @@ def preparar_datos_meteorologicos(
             presion_hpa=calcular_medida_entre_horas(
                 horas, horario[VARIABLE_PRESION], instante),
         )
-        for instante in instantes_de_la_simulacion(INTERVALO_ESTACIONES)
+        for instante in instantes
     ]
 
     registro.info(

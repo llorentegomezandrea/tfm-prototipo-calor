@@ -1,7 +1,9 @@
 # Datos del prototipo
 
-Archivos de datos que usa el simulador. Se guardan en el repositorio para
-que cada ejecución dé siempre los mismos resultados.
+Archivos de datos que usan el simulador y el programa de previsión. Se
+guardan en el repositorio para que cada ejecución dé siempre los mismos
+resultados. Las carpetas `parejas_prevision/` y `modelos_prevision/` no se
+guardan: las crea el programa de previsión cada vez que se ejecuta.
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del riesgo
 por estrés térmico en festivales al aire libre».
@@ -34,3 +36,47 @@ de Instagram (@madcoolfestival) cada día del festival, del 8 al 11 de julio
 de 2026. Las horas de inicio son las que aparecen en cada cuadro. Las horas de
 fin se han leído de la longitud de cada concierto en el cuadro, redondeadas a
 5 minutos, porque el festival no las publica escritas.
+
+## `open_meteo_montaje_mad_cool_2026.json`
+
+Igual que `open_meteo_mad_cool_2026.json`, pero de los 10 días de montaje
+anteriores al festival (del 28 de junio al 7 de julio de 2026, con un día de
+margen por cada lado). Con él se simula el WBGT que miden las estaciones
+durante el montaje, para entrenar el primer modelo de previsión. Lo crea
+`simulacion/datos_meteorologicos/descarga_open_meteo.py`.
+
+## `previsiones_dia_anterior_mad_cool_2026.json`
+
+Previsión horaria de Open-Meteo hecha el día anterior a cada hora (24 horas
+antes), del 28 de junio al 13 de julio de 2026, tal como la devuelve la API de
+previsiones anteriores (`https://previous-runs-api.open-meteo.com/v1/forecast`,
+variables terminadas en `_previous_day1`), con las horas en UTC. Es la
+previsión que usa el modo escenario en lugar de la de AEMET, que no guarda sus
+previsiones antiguas. Lo crea
+`prevision/datos_prevision/descarga_previsiones_dia_anterior.py`.
+
+Variables: temperatura a 2 m, humedad relativa a 2 m, viento a 10 m (m/s) y
+radiación de onda corta (media de la hora anterior).
+
+## `parejas_prevision/` (no se guarda en el repositorio)
+
+Un archivo CSV por zona (`parejas_z1.csv` … `parejas_z8.csv`) con las parejas
+con las que aprende su modelo: la previsión de cada hora y el WBGT medido en
+esa hora (media de las medidas de la hora que termina a esa hora).
+
+| Columna | Contenido |
+|---|---|
+| `hora` | Hora de la pareja, en hora de Madrid (DD/MM/AAAA HH:MM) |
+| `temperatura` | Temperatura prevista, en °C |
+| `humedad` | Humedad relativa prevista, en % |
+| `viento` | Velocidad del viento prevista a 10 m, en m/s |
+| `radiacion` | Radiación solar prevista, en W/m² |
+| `wbgt_medido` | WBGT medio medido en la hora, en °C |
+| `origen` | `montaje` o `festival` |
+
+## `modelos_prevision/` (no se guarda en el repositorio)
+
+Un archivo JSON por zona (`modelo_z1.json` … `modelo_z8.json`) con su modelo
+de regresión: el término independiente, el coeficiente de cada variable, el
+número de parejas, la hora de la última pareja usada y el error en esas
+parejas (error medio absoluto y RMSE, en °C).

@@ -25,3 +25,6 @@ __pycache__/
 
 # --- Registros de cada ejecución del simulador (se crean en cada una) --------
 registros/
+# --- Parejas y modelos de previsión (los crea el programa de previsión) ------
+datos/parejas_prevision/
+datos/modelos_prevision/

@@ -2,7 +2,8 @@
 Descarga de los datos meteorológicos de Open-Meteo.
 
 Obtiene el tiempo que hizo cada hora en el recinto durante los días del
-Mad Cool de 2026. Contiene:
+Mad Cool de 2026 y durante los días de montaje anteriores (estos, para
+entrenar el primer modelo de previsión de la versión 2). Contiene:
 
 - La descarga de los datos horarios de la API de datos históricos de
   Open-Meteo, con las horas en tiempo universal (UTC).
@@ -22,7 +23,11 @@ from pathlib import Path
 
 import requests
 
-from configuracion.escenario import FECHA_FIN, FECHA_INICIO
+from configuracion.escenario import (
+    FECHA_FIN,
+    FECHA_INICIO,
+    FECHA_INICIO_MONTAJE,
+)
 from configuracion.recinto import LATITUD_RECINTO, LONGITUD_RECINTO
 
 __author__ = "Andrea Llorente Gómez"
@@ -78,6 +83,17 @@ RAIZ_REPOSITORIO: Path = Path(__file__).resolve().parents[2]
 RUTA_COPIA_LOCAL: Path = (
     RAIZ_REPOSITORIO / "datos" / "open_meteo_mad_cool_2026.json"
 )
+
+# Archivo con los datos de los días de montaje.
+RUTA_COPIA_LOCAL_MONTAJE: Path = (
+    RAIZ_REPOSITORIO / "datos" / "open_meteo_montaje_mad_cool_2026.json"
+)
+
+# Se descarga un día más por cada lado. Las fechas de Open-Meteo van en
+# tiempo universal, dos horas por detrás de la hora de Madrid en verano.
+# Sin el día anterior faltarían las primeras horas del primer día, y sin
+# el siguiente, las últimas del último.
+DIA_DE_MARGEN: timedelta = timedelta(days=1)
 
 
 # =============================================================================
@@ -139,16 +155,35 @@ def cargar_copia_local(ruta: Path) -> dict:
 # Obtención de los datos
 # =============================================================================
 
-def obtener_datos_horarios(forzar_descarga: bool = False) -> dict:
-    """Devuelve los datos horarios, de la copia local o de Open-Meteo.
+def obtener_datos_horarios_periodo(
+    inicio: date, fin: date, ruta: Path, forzar_descarga: bool = False,
+) -> dict:
+    """Devuelve los datos horarios de un periodo, de la copia o de Open-Meteo.
 
     Si ya existe la copia local, la usa. Si no existe, o si se pide
-    forzar la descarga, los descarga y guarda una copia nueva.
+    forzar la descarga, los descarga, con un día de margen por cada lado,
+    y guarda una copia nueva.
 
-    Se descarga un día más por cada lado. Las fechas de Open-Meteo van en
-    tiempo universal, dos horas por detrás de la hora de Madrid en verano.
-    Sin el día anterior faltarían las primeras horas del primer día, y sin
-    el siguiente, las últimas del último.
+    Args:
+        inicio: primer día del periodo.
+        fin: último día del periodo, incluido.
+        ruta: archivo de la copia local.
+        forzar_descarga: si es True, descarga aunque exista la copia.
+
+    Returns:
+        Los datos horarios, tal como los da Open-Meteo.
+    """
+    if ruta.exists() and not forzar_descarga:
+        return cargar_copia_local(ruta)
+    datos = descargar_datos_horarios(
+        inicio - DIA_DE_MARGEN, fin + DIA_DE_MARGEN,
+    )
+    guardar_copia_local(datos, ruta)
+    return datos
+
+
+def obtener_datos_horarios(forzar_descarga: bool = False) -> dict:
+    """Devuelve los datos horarios de los días del festival.
 
     Args:
         forzar_descarga: si es True, descarga aunque exista la copia.
@@ -156,10 +191,25 @@ def obtener_datos_horarios(forzar_descarga: bool = False) -> dict:
     Returns:
         Los datos horarios, tal como los da Open-Meteo.
     """
-    if RUTA_COPIA_LOCAL.exists() and not forzar_descarga:
-        return cargar_copia_local(RUTA_COPIA_LOCAL)
+    return obtener_datos_horarios_periodo(
+        FECHA_INICIO, FECHA_FIN, RUTA_COPIA_LOCAL, forzar_descarga,
+    )
 
-    un_dia = timedelta(days=1)
-    datos = descargar_datos_horarios(FECHA_INICIO - un_dia, FECHA_FIN + un_dia)
-    guardar_copia_local(datos, RUTA_COPIA_LOCAL)
-    return datos
+
+def obtener_datos_horarios_montaje(forzar_descarga: bool = False) -> dict:
+    """Devuelve los datos horarios de los días de montaje.
+
+    Van del primer día de montaje al día anterior al festival.
+
+    Args:
+        forzar_descarga: si es True, descarga aunque exista la copia.
+
+    Returns:
+        Los datos horarios, tal como los da Open-Meteo.
+    """
+    return obtener_datos_horarios_periodo(
+        FECHA_INICIO_MONTAJE,
+        FECHA_INICIO - timedelta(days=1),
+        RUTA_COPIA_LOCAL_MONTAJE,
+        forzar_descarga,
+    )

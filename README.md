@@ -20,8 +20,9 @@ cámaras se sustituyen por un programa de simulación (apartado 4.3.1).
 
 - **Programa de simulación** (Python): genera las medidas de las 8 estaciones
   WBGT y de las 20 cámaras y las publica en el broker MQTT.
-- **Programa de previsión** (Python): calcula el WBGT previsto con la previsión
-  de AEMET y de Open-Meteo (versión 2).
+- **Programa de previsión** (Python): calcula el WBGT y el nivel previstos de
+  cada zona con un modelo de regresión por zona, que aprende con la previsión
+  y el WBGT medido de cada hora (versión 2).
 - **Eclipse Mosquitto**: broker MQTT que recibe las medidas.
 - **ThingsBoard 4.4**: plataforma IoT que calcula el nivel de alerta, genera
   los avisos y muestra el panel del director.
@@ -48,3 +49,17 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
+## Programa de previsión (versión 2)
+
+Antes del festival, el primer modelo de cada zona se entrena con los días de
+montaje (apartado 4.2.4.2 del TFM):
+
+```bash
+python -m prevision.entrenar_modelo_inicial
+```
+
+Usa la previsión de Open-Meteo hecha el día anterior a cada hora y el WBGT que
+miden las estaciones en el montaje, simulado con el mismo código que el
+programa de simulación. Guarda las parejas de cada zona en
+`datos/parejas_prevision/` y su modelo en `datos/modelos_prevision/` (ver
+`datos/README.md`).
