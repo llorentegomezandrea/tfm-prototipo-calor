@@ -30,6 +30,20 @@ Lo que devuelve para cada mensaje:
 | `Zn-TG` | Sensor de temperatura de globo | `temperatura_globo`, `tension_bateria` |
 | `Zn-ATM` | Equipo meteorológico | `temperatura_aire`, `humedad_relativa`, `velocidad_viento`, `radiacion_solar`, `tension_bateria` |
 | `Zn-CAMk` | Cámara | `personas` |
+| Activo `Zn` (versión 2) | Zona | Ver la tabla siguiente |
+
+La previsión de cada zona (tema `prevision/zonas/Zn`, del programa de previsión)
+se guarda en el activo de la zona, que ya existe (`assetName` y `assetType` en
+lugar de `deviceName` y `deviceType`):
+
+| Hora con la que se guarda | Telemetría |
+|---|---|
+| La del cálculo (cada hora en punto) | `peor_nivel_previsto` (código de 0 a 3) y `peor_nivel_previsto_texto` (p. ej., «Naranja 23:00»), el peor nivel de las 24 horas siguientes; `prevision_menos_fiable`; `posible_fallo_estacion`; `diferencia_medido_previsto` (si se pudo medir) |
+| La de cada una de las 24 horas siguientes | `wbgt_previsto`, `nivel_previsto_codigo`, `densidad_prevista` |
+
+Cada hora se vuelven a escribir las 24 horas siguientes, así que en cada hora
+pasada queda lo que se previó una hora antes, y por delante, la última
+previsión.
 
 Todos llevan el atributo `zona` (de `Z1` a `Z8`), y los equipos de las
 estaciones, también `devEui`. La telemetría se guarda con la hora del mensaje
@@ -50,7 +64,7 @@ estaciones, también `devEui`. La telemetría se guarda con la hora del mensaje
 | Host | `mosquitto` (nombre del servicio en la red interna de Docker) |
 | Port | `1883` (puerto dentro de la red de Docker; en el Mac es el 1884) |
 | Credentials type | Anonymous (solo en el prototipo) |
-| Topic filters | `application/+/device/+/event/up` (QoS 1) y `camaras/+/recuento` (QoS 1) |
+| Topic filters | `application/+/device/+/event/up` (QoS 1), `camaras/+/recuento` (QoS 1) y `prevision/zonas/+` (QoS 1, versión 2) |
 | Client ID | `thingsboard-integracion` |
 | Clean session | No (Mosquitto guarda los mensajes si ThingsBoard está parado) |
 
@@ -202,10 +216,10 @@ atributos (`python -m thingsboard.configuracion_zonas`).
 
 | Widget | Qué muestra |
 |---|---|
-| Hora de los datos (Markdown/HTML card) | La hora del último nivel calculado entre todas las zonas, para saber si los datos están al día |
-| Nivel de alerta actual por zona (Image Map) | El plano con cada zona coloreada según `nivel_actual`, su código en una etiqueta y, al pulsarla, su nombre, nivel, WBGT medio y densidad máxima |
-| Zonas del recinto (Entities table) | Una fila por zona: código, nombre, WBGT medio de la última hora, densidad máxima y nivel, este como etiqueta de color |
-| WBGT medio de la última hora por zona (Line chart) | Una línea por zona, con el eje de 15 a 35 °C y los umbrales de la Tabla 3 (25, 28 y 31 °C). Es el nivel que tendría cada zona solo por calor |
+| Hora de los datos (Markdown/HTML card) | La hora del último nivel calculado entre todas las zonas, para saber si los datos están al día, y el aviso «Previsión menos fiable» si alguna zona lo tiene (versión 2) |
+| Nivel de alerta actual por zona (Image Map) | El plano con cada zona coloreada según `nivel_actual`, su código en una etiqueta y, al pulsarla, su nombre, nivel, WBGT medio, densidad máxima y peor nivel previsto en 24 h |
+| Zonas del recinto (Entities table) | Una fila por zona: código, nombre, WBGT medio de la última hora, densidad máxima, nivel y, desde la versión 2, «Previsto 24 h» (peor nivel previsto y su hora, p. ej., «Naranja 23:00»), los dos como etiqueta de color |
+| WBGT medido y previsto (Line chart) | Una línea continua por zona, de su color, con el WBGT medio de la última hora y, desde la versión 2, una discontinua gris oscuro por zona con `wbgt_previsto` (lo previsto una hora antes y, por delante, las 24 horas siguientes). Eje de 15 a 35 °C y umbrales de la Tabla 3 (25, 28 y 31 °C). Es el nivel que tendría cada zona solo por calor. Las previstas van en gris oscuro porque las de las 8 zonas coinciden casi del todo, y del color de cada zona solo se vería la de la última (Z8, gris claro); en la leyenda salen una sola vez, como «Previsto (discontinua)» |
 | Densidad máxima por zona (Line chart) | Una línea por zona con `densidad_maxima` y el umbral de 3 p/m², para ver cuándo la densidad sube un nivel |
 
 Detalles de la configuración:
@@ -261,7 +275,9 @@ y tiene los mismos widgets, con estos cambios:
 - El recuadro de arriba dice el periodo («Peor nivel entre las 18:00 del
   08/07/2026 y las 19:00 del 08/07/2026»).
 - Los dos gráficos tienen su propio periodo, fijo, y enseñan siempre el
-  festival entero.
+  festival entero. El del WBGT tiene también el previsto (discontinua gris
+  oscuro), como en el panel del director, para comparar lo previsto con lo
+  medido.
 
 Necesita datos simulados con `nivel_codigo`, es decir, con el script del
 nivel que lo incluye. Con datos anteriores, el plano sale gris y el peor

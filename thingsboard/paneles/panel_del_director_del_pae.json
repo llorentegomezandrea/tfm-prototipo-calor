@@ -176,6 +176,13 @@
                     "label": "densidad_maxima",
                     "color": "#2196f3",
                     "settings": {}
+                  },
+                  {
+                    "name": "peor_nivel_previsto_texto",
+                    "type": "timeseries",
+                    "label": "peor_nivel_previsto_texto",
+                    "color": "#2196f3",
+                    "settings": {}
                   }
                 ],
                 "label": {
@@ -189,7 +196,7 @@
                   "trigger": "click",
                   "autoclose": true,
                   "type": "pattern",
-                  "pattern": "<b>${entityName} · ${entityLabel}</b><br/>\nNivel actual: ${nivel_actual}<br/>\nWBGT medio de la última hora: ${wbgt_media_hora:2} °C<br/>\nDensidad máxima: ${densidad_maxima:2} personas/m²",
+                  "pattern": "<b>${entityName} · ${entityLabel}</b><br/>\nNivel actual: ${nivel_actual}<br/>\nWBGT medio de la última hora: ${wbgt_media_hora:2} °C<br/>\nDensidad máxima: ${densidad_maxima:2} personas/m²<br/>\nPeor nivel previsto en 24 h: ${peor_nivel_previsto_texto}",
                   "offsetX": 0,
                   "offsetY": -1,
                   "patternFunction": null,
@@ -445,6 +452,24 @@
                   "decimals": null,
                   "usePostProcessing": null,
                   "postFuncBody": null
+                },
+                {
+                  "name": "peor_nivel_previsto_texto",
+                  "type": "timeseries",
+                  "label": "Previsto 24 h",
+                  "color": "#2196f3",
+                  "settings": {
+                    "columnWidth": "130px",
+                    "useCellStyleFunction": false,
+                    "cellStyleFunction": "",
+                    "useCellContentFunction": true,
+                    "cellContentFunction": "// Peor nivel previsto en las 24 horas siguientes y su hora, p. ej.,\n// «Naranja 23:00», como una píldora del color de ese nivel. Lo envía el\n// programa de previsión (versión 2).\nvar ESTILOS_NIVELES = {\n    'Verde': {fondo: '#E3F4E6', texto: '#1E7A33'},\n    'Amarillo': {fondo: '#FFF6CC', texto: '#8A6D00'},\n    'Naranja': {fondo: '#FFE8D6', texto: '#B4530A'},\n    'Rojo': {fondo: '#FDE0E0', texto: '#B71C1C'}\n};\nif (!value) {\n    return '—';\n}\nvar nivel = String(value).split(' ')[0];\nvar estilo = ESTILOS_NIVELES[nivel];\nif (!estilo) {\n    return value;\n}\nreturn '<span style=\"display: inline-block; padding: 2px 12px; '\n    + 'border-radius: 12px; font-weight: 600; '\n    + 'background: ' + estilo.fondo + '; color: ' + estilo.texto + ';\">'\n    + value + '</span>';\n"
+                  },
+                  "aggregationType": null,
+                  "units": null,
+                  "decimals": null,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
                 }
               ],
               "alarmFilterConfig": {
@@ -493,6 +518,77 @@
                       "stepType": "start",
                       "smooth": false,
                       "lineType": "solid",
+                      "lineWidth": 2,
+                      "showPoints": false,
+                      "showPointLabel": false,
+                      "pointLabelPosition": "top",
+                      "pointLabelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "pointLabelColor": "rgba(0, 0, 0, 0.76)",
+                      "pointShape": "emptyCircle",
+                      "pointSize": 4,
+                      "fillAreaSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    },
+                    "barSettings": {
+                      "showBorder": false,
+                      "borderWidth": 2,
+                      "borderRadius": 0,
+                      "showLabel": false,
+                      "labelPosition": "top",
+                      "labelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "labelColor": "rgba(0, 0, 0, 0.76)",
+                      "backgroundSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    }
+                  },
+                  "funcBody": null,
+                  "aggregationType": null,
+                  "units": "°C",
+                  "decimals": 2,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
+                },
+                {
+                  "name": "wbgt_previsto",
+                  "type": "timeseries",
+                  "label": "${entityName} previsto",
+                  "color": "#3C3C3C",
+                  "settings": {
+                    "showInLegend": false,
+                    "dataHiddenByDefault": false,
+                    "type": "line",
+                    "lineSettings": {
+                      "showLine": true,
+                      "step": false,
+                      "stepType": "start",
+                      "smooth": false,
+                      "lineType": "dashed",
                       "lineWidth": 2,
                       "showPoints": false,
                       "showPointLabel": false,
@@ -633,6 +729,77 @@
                   "decimals": 2,
                   "usePostProcessing": null,
                   "postFuncBody": null
+                },
+                {
+                  "name": "wbgt_previsto",
+                  "type": "timeseries",
+                  "label": "${entityName} previsto",
+                  "color": "#3C3C3C",
+                  "settings": {
+                    "showInLegend": false,
+                    "dataHiddenByDefault": false,
+                    "type": "line",
+                    "lineSettings": {
+                      "showLine": true,
+                      "step": false,
+                      "stepType": "start",
+                      "smooth": false,
+                      "lineType": "dashed",
+                      "lineWidth": 2,
+                      "showPoints": false,
+                      "showPointLabel": false,
+                      "pointLabelPosition": "top",
+                      "pointLabelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "pointLabelColor": "rgba(0, 0, 0, 0.76)",
+                      "pointShape": "emptyCircle",
+                      "pointSize": 4,
+                      "fillAreaSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    },
+                    "barSettings": {
+                      "showBorder": false,
+                      "borderWidth": 2,
+                      "borderRadius": 0,
+                      "showLabel": false,
+                      "labelPosition": "top",
+                      "labelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "labelColor": "rgba(0, 0, 0, 0.76)",
+                      "backgroundSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    }
+                  },
+                  "funcBody": null,
+                  "aggregationType": null,
+                  "units": "°C",
+                  "decimals": 2,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
                 }
               ],
               "alarmFilterConfig": {
@@ -663,6 +830,77 @@
                       "stepType": "start",
                       "smooth": false,
                       "lineType": "solid",
+                      "lineWidth": 2,
+                      "showPoints": false,
+                      "showPointLabel": false,
+                      "pointLabelPosition": "top",
+                      "pointLabelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "pointLabelColor": "rgba(0, 0, 0, 0.76)",
+                      "pointShape": "emptyCircle",
+                      "pointSize": 4,
+                      "fillAreaSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    },
+                    "barSettings": {
+                      "showBorder": false,
+                      "borderWidth": 2,
+                      "borderRadius": 0,
+                      "showLabel": false,
+                      "labelPosition": "top",
+                      "labelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "labelColor": "rgba(0, 0, 0, 0.76)",
+                      "backgroundSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    }
+                  },
+                  "funcBody": null,
+                  "aggregationType": null,
+                  "units": "°C",
+                  "decimals": 2,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
+                },
+                {
+                  "name": "wbgt_previsto",
+                  "type": "timeseries",
+                  "label": "${entityName} previsto",
+                  "color": "#3C3C3C",
+                  "settings": {
+                    "showInLegend": false,
+                    "dataHiddenByDefault": false,
+                    "type": "line",
+                    "lineSettings": {
+                      "showLine": true,
+                      "step": false,
+                      "stepType": "start",
+                      "smooth": false,
+                      "lineType": "dashed",
                       "lineWidth": 2,
                       "showPoints": false,
                       "showPointLabel": false,
@@ -803,6 +1041,77 @@
                   "decimals": 2,
                   "usePostProcessing": null,
                   "postFuncBody": null
+                },
+                {
+                  "name": "wbgt_previsto",
+                  "type": "timeseries",
+                  "label": "${entityName} previsto",
+                  "color": "#3C3C3C",
+                  "settings": {
+                    "showInLegend": false,
+                    "dataHiddenByDefault": false,
+                    "type": "line",
+                    "lineSettings": {
+                      "showLine": true,
+                      "step": false,
+                      "stepType": "start",
+                      "smooth": false,
+                      "lineType": "dashed",
+                      "lineWidth": 2,
+                      "showPoints": false,
+                      "showPointLabel": false,
+                      "pointLabelPosition": "top",
+                      "pointLabelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "pointLabelColor": "rgba(0, 0, 0, 0.76)",
+                      "pointShape": "emptyCircle",
+                      "pointSize": 4,
+                      "fillAreaSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    },
+                    "barSettings": {
+                      "showBorder": false,
+                      "borderWidth": 2,
+                      "borderRadius": 0,
+                      "showLabel": false,
+                      "labelPosition": "top",
+                      "labelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "labelColor": "rgba(0, 0, 0, 0.76)",
+                      "backgroundSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    }
+                  },
+                  "funcBody": null,
+                  "aggregationType": null,
+                  "units": "°C",
+                  "decimals": 2,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
                 }
               ],
               "alarmFilterConfig": {
@@ -833,6 +1142,77 @@
                       "stepType": "start",
                       "smooth": false,
                       "lineType": "solid",
+                      "lineWidth": 2,
+                      "showPoints": false,
+                      "showPointLabel": false,
+                      "pointLabelPosition": "top",
+                      "pointLabelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "pointLabelColor": "rgba(0, 0, 0, 0.76)",
+                      "pointShape": "emptyCircle",
+                      "pointSize": 4,
+                      "fillAreaSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    },
+                    "barSettings": {
+                      "showBorder": false,
+                      "borderWidth": 2,
+                      "borderRadius": 0,
+                      "showLabel": false,
+                      "labelPosition": "top",
+                      "labelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "labelColor": "rgba(0, 0, 0, 0.76)",
+                      "backgroundSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    }
+                  },
+                  "funcBody": null,
+                  "aggregationType": null,
+                  "units": "°C",
+                  "decimals": 2,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
+                },
+                {
+                  "name": "wbgt_previsto",
+                  "type": "timeseries",
+                  "label": "${entityName} previsto",
+                  "color": "#3C3C3C",
+                  "settings": {
+                    "showInLegend": false,
+                    "dataHiddenByDefault": false,
+                    "type": "line",
+                    "lineSettings": {
+                      "showLine": true,
+                      "step": false,
+                      "stepType": "start",
+                      "smooth": false,
+                      "lineType": "dashed",
                       "lineWidth": 2,
                       "showPoints": false,
                       "showPointLabel": false,
@@ -973,6 +1353,77 @@
                   "decimals": 2,
                   "usePostProcessing": null,
                   "postFuncBody": null
+                },
+                {
+                  "name": "wbgt_previsto",
+                  "type": "timeseries",
+                  "label": "${entityName} previsto",
+                  "color": "#3C3C3C",
+                  "settings": {
+                    "showInLegend": false,
+                    "dataHiddenByDefault": false,
+                    "type": "line",
+                    "lineSettings": {
+                      "showLine": true,
+                      "step": false,
+                      "stepType": "start",
+                      "smooth": false,
+                      "lineType": "dashed",
+                      "lineWidth": 2,
+                      "showPoints": false,
+                      "showPointLabel": false,
+                      "pointLabelPosition": "top",
+                      "pointLabelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "pointLabelColor": "rgba(0, 0, 0, 0.76)",
+                      "pointShape": "emptyCircle",
+                      "pointSize": 4,
+                      "fillAreaSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    },
+                    "barSettings": {
+                      "showBorder": false,
+                      "borderWidth": 2,
+                      "borderRadius": 0,
+                      "showLabel": false,
+                      "labelPosition": "top",
+                      "labelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "labelColor": "rgba(0, 0, 0, 0.76)",
+                      "backgroundSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    }
+                  },
+                  "funcBody": null,
+                  "aggregationType": null,
+                  "units": "°C",
+                  "decimals": 2,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
                 }
               ],
               "alarmFilterConfig": {
@@ -1058,6 +1509,77 @@
                   "decimals": 2,
                   "usePostProcessing": null,
                   "postFuncBody": null
+                },
+                {
+                  "name": "wbgt_previsto",
+                  "type": "timeseries",
+                  "label": "${entityName} previsto",
+                  "color": "#3C3C3C",
+                  "settings": {
+                    "showInLegend": false,
+                    "dataHiddenByDefault": false,
+                    "type": "line",
+                    "lineSettings": {
+                      "showLine": true,
+                      "step": false,
+                      "stepType": "start",
+                      "smooth": false,
+                      "lineType": "dashed",
+                      "lineWidth": 2,
+                      "showPoints": false,
+                      "showPointLabel": false,
+                      "pointLabelPosition": "top",
+                      "pointLabelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "pointLabelColor": "rgba(0, 0, 0, 0.76)",
+                      "pointShape": "emptyCircle",
+                      "pointSize": 4,
+                      "fillAreaSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    },
+                    "barSettings": {
+                      "showBorder": false,
+                      "borderWidth": 2,
+                      "borderRadius": 0,
+                      "showLabel": false,
+                      "labelPosition": "top",
+                      "labelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "labelColor": "rgba(0, 0, 0, 0.76)",
+                      "backgroundSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    }
+                  },
+                  "funcBody": null,
+                  "aggregationType": null,
+                  "units": "°C",
+                  "decimals": 2,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
                 }
               ],
               "alarmFilterConfig": {
@@ -1088,6 +1610,77 @@
                       "stepType": "start",
                       "smooth": false,
                       "lineType": "solid",
+                      "lineWidth": 2,
+                      "showPoints": false,
+                      "showPointLabel": false,
+                      "pointLabelPosition": "top",
+                      "pointLabelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "pointLabelColor": "rgba(0, 0, 0, 0.76)",
+                      "pointShape": "emptyCircle",
+                      "pointSize": 4,
+                      "fillAreaSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    },
+                    "barSettings": {
+                      "showBorder": false,
+                      "borderWidth": 2,
+                      "borderRadius": 0,
+                      "showLabel": false,
+                      "labelPosition": "top",
+                      "labelFont": {
+                        "family": "Roboto",
+                        "size": 11,
+                        "sizeUnit": "px",
+                        "style": "normal",
+                        "weight": "400",
+                        "lineHeight": "1"
+                      },
+                      "labelColor": "rgba(0, 0, 0, 0.76)",
+                      "backgroundSettings": {
+                        "type": "none",
+                        "opacity": 0.4,
+                        "gradient": {
+                          "start": 100,
+                          "end": 0
+                        }
+                      }
+                    }
+                  },
+                  "funcBody": null,
+                  "aggregationType": null,
+                  "units": "°C",
+                  "decimals": 2,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
+                },
+                {
+                  "name": "wbgt_previsto",
+                  "type": "timeseries",
+                  "label": "Previsto (discontinua)",
+                  "color": "#3C3C3C",
+                  "settings": {
+                    "showInLegend": true,
+                    "dataHiddenByDefault": false,
+                    "type": "line",
+                    "lineSettings": {
+                      "showLine": true,
+                      "step": false,
+                      "stepType": "start",
+                      "smooth": false,
+                      "lineType": "dashed",
                       "lineWidth": 2,
                       "showPoints": false,
                       "showPointLabel": false,
@@ -1428,7 +2021,7 @@
             },
             "padding": "12px"
           },
-          "title": "WBGT medio de la última hora por zona",
+          "title": "WBGT medido y previsto",
           "dropShadow": true,
           "enableFullscreen": true,
           "titleStyle": null,
@@ -1503,6 +2096,18 @@
                   "decimals": null,
                   "usePostProcessing": null,
                   "postFuncBody": null
+                },
+                {
+                  "name": "prevision_menos_fiable",
+                  "type": "timeseries",
+                  "label": "prevision_menos_fiable",
+                  "color": "#2196f3",
+                  "settings": {},
+                  "aggregationType": null,
+                  "units": null,
+                  "decimals": null,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
                 }
               ],
               "alarmFilterConfig": {
@@ -1519,9 +2124,9 @@
           "settings": {
             "useMarkdownTextFunction": true,
             "markdownTextPattern": "",
-            "markdownTextFunction": "// Hora de los datos que muestra el panel: la del último nivel calculado\n// entre todas las zonas. Así el director sabe si los datos están al día.\nvar ultimaHora = 0;\nfor (var i = 0; i < data.length; i++) {\n    var hora = data[i]['nivel_actual|ts'];\n    if (hora && hora > ultimaHora) {\n        ultimaHora = hora;\n    }\n}\nif (!ultimaHora) {\n    return '<div class=\"hora-datos\">Todavía no hay datos</div>';\n}\nvar fecha = new Date(ultimaHora);\nvar opciones = {timeZone: 'Europe/Madrid'};\nvar textoHora = fecha.toLocaleTimeString('es-ES', Object.assign(\n    {hour: '2-digit', minute: '2-digit'}, opciones));\nvar textoDia = fecha.toLocaleDateString('es-ES', Object.assign(\n    {day: '2-digit', month: '2-digit', year: 'numeric'}, opciones));\nreturn '<div class=\"hora-datos\">Datos de las <b>' + textoHora\n    + '</b> del ' + textoDia + '</div>';",
+            "markdownTextFunction": "// Hora de los datos que muestra el panel: la del último nivel calculado\n// entre todas las zonas. Así el director sabe si los datos están al día.\nvar ultimaHora = 0;\nfor (var i = 0; i < data.length; i++) {\n    var hora = data[i]['nivel_actual|ts'];\n    if (hora && hora > ultimaHora) {\n        ultimaHora = hora;\n    }\n}\nif (!ultimaHora) {\n    return '<div class=\"hora-datos\">Todavía no hay datos</div>';\n}\nvar fecha = new Date(ultimaHora);\nvar opciones = {timeZone: 'Europe/Madrid'};\nvar textoHora = fecha.toLocaleTimeString('es-ES', Object.assign(\n    {hour: '2-digit', minute: '2-digit'}, opciones));\nvar textoDia = fecha.toLocaleDateString('es-ES', Object.assign(\n    {day: '2-digit', month: '2-digit', year: 'numeric'}, opciones));\n// Si en alguna zona la previsión es menos fiable (lo medido se aleja de lo\n// previsto en todas las zonas a la vez), se avisa al lado de la hora.\nvar menosFiable = false;\nfor (var j = 0; j < data.length; j++) {\n    var valor = data[j]['prevision_menos_fiable'];\n    if (valor === true || valor === 'true') {\n        menosFiable = true;\n    }\n}\nvar aviso = menosFiable\n    ? '<span class=\"aviso-prevision\">Previsión menos fiable</span>' : '';\nreturn '<div class=\"hora-datos\">Datos de las <b>' + textoHora\n    + '</b> del ' + textoDia + aviso + '</div>';",
             "applyDefaultMarkdownStyle": false,
-            "markdownCss": ".hora-datos {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    height: 100%;\n    font-size: 18px;\n    color: #333333;\n}\n.hora-datos b {\n    font-size: 22px;\n    margin: 0 6px;\n}"
+            "markdownCss": ".hora-datos {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    height: 100%;\n    font-size: 18px;\n    color: #333333;\n}\n.hora-datos b {\n    font-size: 22px;\n    margin: 0 6px;\n}\n.aviso-prevision {\n    margin-left: 16px;\n    padding: 2px 10px;\n    border-radius: 12px;\n    font-size: 14px;\n    font-weight: 600;\n    background: #FFE8D6;\n    color: #B4530A;\n}"
           },
           "title": "Hora de los datos",
           "showTitleIcon": false,

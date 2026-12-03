@@ -11,6 +11,9 @@
 //   Tema: application/<id de la aplicación>/device/<DevEUI>/event/up
 // - Cámaras, con el formato propio del diseño.
 //   Tema: camaras/<nombre de la cámara>/recuento
+// - Previsión de cada zona, del programa de previsión (versión 2). Se guarda
+//   en el activo de la zona, no en un dispositivo.
+//   Tema: prevision/zonas/<zona>
 //
 // Escrito en TBEL, el lenguaje de los conversores de ThingsBoard.
 //
@@ -41,6 +44,47 @@ if (partesTema[0] == "camaras") {
             ts: new Date(datos.time).getTime(),
             values: {personas: datos.count}
         }
+    };
+}
+
+// --- Previsión de cada zona (versión 2) ---------------------------------------
+// Se guardan dos cosas en el activo de la zona (p. ej., «Z1»):
+// - Con la hora del cálculo: el peor nivel previsto en las 24 horas
+//   siguientes, su texto para el panel («Naranja 23:00»), si la previsión es
+//   menos fiable, si la estación puede fallar y la diferencia entre lo medido
+//   y lo previsto.
+// - Con la hora de cada una de las 24 horas siguientes: el WBGT, el nivel y la
+//   densidad previstos. Cada hora se vuelven a escribir, así que en cada hora
+//   pasada queda lo que se previó una hora antes.
+// La diferencia no se guarda si no se pudo medir (llega vacía).
+if (partesTema[0] == "prevision") {
+    var resumen = {
+        prevision_menos_fiable: datos.prevision_menos_fiable,
+        posible_fallo_estacion: datos.posible_fallo_estacion
+    };
+    if (datos.peor_nivel_previsto != null) {
+        resumen.put("peor_nivel_previsto", datos.peor_nivel_previsto);
+        resumen.put("peor_nivel_previsto_texto",
+                    datos.peor_nivel_previsto_texto);
+    }
+    if (datos.diferencia != null) {
+        resumen.put("diferencia_medido_previsto", datos.diferencia);
+    }
+    var lista = [{ts: datos.ts_calculo, values: resumen}];
+    foreach (hora : datos.horas) {
+        lista.add({
+            ts: hora.ts,
+            values: {
+                wbgt_previsto: hora.wbgt_previsto,
+                nivel_previsto_codigo: hora.nivel_codigo,
+                densidad_prevista: hora.densidad_prevista
+            }
+        });
+    }
+    return {
+        assetName: datos.zona,
+        assetType: "Zona",
+        telemetry: lista
     };
 }
 

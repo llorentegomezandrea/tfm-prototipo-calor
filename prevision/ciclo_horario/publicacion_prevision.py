@@ -16,7 +16,8 @@ hora de las 24):
     {"zona": "Z1", "hora_calculo": "2026-07-08T14:00:00Z",
      "ts_calculo": 1783519200000, "wbgt_medido": 28.0,
      "diferencia": 1.0, "prevision_menos_fiable": false,
-     "posible_fallo_estacion": false,
+     "posible_fallo_estacion": false, "peor_nivel_previsto": 2,
+     "peor_nivel_previsto_texto": "Naranja 17:00",
      "horas": [{"hora": "2026-07-08T15:00:00Z", "ts": 1783522800000,
                 "horizonte": 1, "wbgt_formula": 27.4, "correccion": 1.0,
                 "wbgt_previsto": 28.4, "densidad_prevista": 0.0,
@@ -54,6 +55,10 @@ registro = logging.getLogger(__name__)
 # Milisegundos por segundo, para escribir las horas como las guarda
 # ThingsBoard (milisegundos desde 1970).
 MILISEGUNDOS_POR_SEGUNDO: int = 1000
+
+# Formato de la hora del peor nivel previsto, en hora de Madrid, p. ej.,
+# «17:00». Es la que enseña el panel del director.
+FORMATO_HORA_PEOR_NIVEL: str = "%H:%M"
 
 
 # =============================================================================
@@ -119,8 +124,20 @@ def milisegundos(hora: datetime) -> int:
     return int(hora.timestamp() * MILISEGUNDOS_POR_SEGUNDO)
 
 
+def peor_hora(prevision: PrevisionZona) -> HoraPrevista | None:
+    """Devuelve la primera hora con el peor nivel previsto, o None."""
+    if not prevision.horas:
+        return None
+    peor_codigo = max(hora.nivel_codigo for hora in prevision.horas)
+    return next(hora for hora in prevision.horas
+                if hora.nivel_codigo == peor_codigo)
+
+
 def crear_mensaje(prevision: PrevisionZona) -> tuple[str, str]:
     """Crea el mensaje MQTT de la previsión de una zona.
+
+    Además de las 24 horas, lleva el peor nivel previsto y su hora, para
+    que el panel del director lo enseñe sin tener que buscarlo.
 
     Returns:
         El tema y el texto JSON del mensaje.
@@ -148,6 +165,14 @@ def crear_mensaje(prevision: PrevisionZona) -> tuple[str, str]:
             for hora in prevision.horas
         ],
     }
+    peor = peor_hora(prevision)
+    if peor is not None:
+        hora_local = peor.hora.astimezone(ZoneInfo(ZONA_HORARIA))
+        contenido["peor_nivel_previsto"] = peor.nivel_codigo
+        contenido["peor_nivel_previsto_texto"] = (
+            f"{nombre_nivel(peor.nivel_codigo)} "
+            f"{hora_local.strftime(FORMATO_HORA_PEOR_NIVEL)}"
+        )
     tema = TEMA_PREVISION.format(zona=prevision.codigo_zona)
     return tema, json.dumps(contenido, ensure_ascii=False)
 
