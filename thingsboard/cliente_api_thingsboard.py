@@ -10,6 +10,7 @@ configuración, con la clave de API del administrador del tenant. Contiene:
 - El guardado de atributos de servidor y de telemetría.
 - El borrado de telemetría.
 - La lectura y el guardado de los campos calculados.
+- La lectura y el guardado de las reglas de alarma (versión 3).
 
 Cada operación es una petición HTTP a la API. Por ejemplo, buscar el
 dispositivo Z1-TG es pedir GET /api/tenant/device?deviceName=Z1-TG.
@@ -283,3 +284,25 @@ class ClienteThingsBoard:
         argumentos. Si se guarda sin cambios, la memoria sigue igual.
         """
         return self._pedir("POST", "/calculatedField", json=campo)
+
+    # --- Reglas de alarma ----------------------------------------------------
+
+    def reglas_alarma(self, id_entidad: dict) -> list[dict]:
+        """Devuelve las reglas de alarma de una entidad o de un perfil.
+
+        En ThingsBoard 4.4, las reglas de alarma son campos calculados del
+        tipo Alarm, pero la lista de campos calculados no las incluye y
+        tienen sus propias peticiones.
+        """
+        return self._pedir(
+            "GET",
+            f"/alarm/rules/{id_entidad['entityType']}/{id_entidad['id']}",
+            params={"pageSize": 100, "page": 0},
+        )["data"]
+
+    def guardar_regla_alarma(self, regla: dict) -> dict:
+        """Crea o actualiza una regla de alarma y la devuelve guardada.
+
+        Si la regla lleva «id», se actualiza esa; si no, se crea una nueva.
+        """
+        return self._pedir("POST", "/alarm/rule", json=regla)

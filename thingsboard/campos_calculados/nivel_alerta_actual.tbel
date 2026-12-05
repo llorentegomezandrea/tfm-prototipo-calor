@@ -11,6 +11,12 @@
 //   (nivel_codigo: 0 verde, 1 amarillo, 2 naranja, 3 rojo). El número es el
 //   que usa el panel para buscar el peor nivel de un periodo, porque con
 //   texto el máximo sería alfabético.
+// - El nivel para apagar las alarmas (nivel_codigo_para_apagar), que se
+//   calcula igual pero con los umbrales 0,5 °C más bajos (versión 3). Las
+//   reglas de alarma de la zona saltan con nivel_codigo y solo se apagan
+//   cuando nivel_codigo_para_apagar baja. Así, con la media justo en un
+//   umbral (p. ej., 24,98 y 25,02 °C), la alarma no salta y se apaga cada
+//   pocos minutos. Es la histéresis de las alarmas.
 //
 // Argumentos (los guarda en la zona el campo «Temperaturas de la zona» y el
 // campo «Densidad de la zona»):
@@ -51,6 +57,11 @@ var PESO_TA = 0.1;
 // Tabla 3: umbrales del WBGT, en °C, que separan los cuatro niveles.
 // Cada umbral pertenece ya al nivel superior: 28,0 °C es naranja.
 var UMBRALES_WBGT = [25.0, 28.0, 31.0];
+
+// Margen para apagar las alarmas, en °C: una alarma que ha saltado al pasar
+// 25,0 °C se apaga al bajar de 24,5 °C. Tiene que ser el mismo que
+// MARGEN_APAGADO_ALARMA_C de configuracion/alarmas.py.
+var MARGEN_APAGADO_ALARMA = 0.5;
 var NIVELES = ["Verde", "Amarillo", "Naranja", "Rojo"];
 var NIVEL_MAXIMO = 3;
 
@@ -94,10 +105,16 @@ foreach (medida : medidas) {
 var wbgtMediaHora = Math.round(sumaWbgt / numeroMedidas * 100) / 100.0;
 
 // --- Nivel de alerta ---------------------------------------------------------
+// indiceNivel usa los umbrales de la Tabla 3; indiceNivelParaApagar, los
+// mismos umbrales menos el margen (24,5, 27,5 y 30,5 °C).
 var indiceNivel = 0;
+var indiceNivelParaApagar = 0;
 foreach (umbral : UMBRALES_WBGT) {
     if (wbgtMediaHora >= umbral) {
         indiceNivel = indiceNivel + 1;
+    }
+    if (wbgtMediaHora >= umbral - MARGEN_APAGADO_ALARMA) {
+        indiceNivelParaApagar = indiceNivelParaApagar + 1;
     }
 }
 
@@ -111,6 +128,9 @@ var densidadAlta = densidadUltima >= DENSIDAD_ALTA;
 if (densidadAlta && indiceNivel < NIVEL_MAXIMO) {
     indiceNivel = indiceNivel + 1;
 }
+if (densidadAlta && indiceNivelParaApagar < NIVEL_MAXIMO) {
+    indiceNivelParaApagar = indiceNivelParaApagar + 1;
+}
 
 // --- Resultado ---------------------------------------------------------------
 // Se guarda con la hora del último dato recibido (de la estación o de las
@@ -123,6 +143,7 @@ return {
         "medidas_media_hora": numeroMedidas,
         "densidad_alta": densidadAlta,
         "nivel_actual": NIVELES[indiceNivel],
-        "nivel_codigo": indiceNivel
+        "nivel_codigo": indiceNivel,
+        "nivel_codigo_para_apagar": indiceNivelParaApagar
     }
 };

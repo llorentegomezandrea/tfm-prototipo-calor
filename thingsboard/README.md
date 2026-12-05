@@ -177,6 +177,10 @@ Guarda en la zona `wbgt`, `wbgt_media_hora`, `medidas_media_hora`,
 `densidad_alta`, `nivel_actual` (Verde, Amarillo, Naranja o Rojo) y
 `nivel_codigo` (el mismo nivel como número, de 0 a 3).
 
+Desde la versión 3 guarda también `nivel_codigo_para_apagar`: el mismo
+nivel, pero con los umbrales 0,5 °C más bajos (24,5, 27,5 y 30,5 °C). Lo
+usan las reglas de alarma para apagarse (ver «Alarmas»).
+
 ### Limitaciones de los campos calculados en el prototipo
 
 - Los dos primeros campos se ejecutan como mucho cada 10 segundos reales.
@@ -192,6 +196,46 @@ Guarda en la zona `wbgt`, `wbgt_media_hora`, `medidas_media_hora`,
   enviar un periodo anterior al último enviado, los campos calculados no
   lo tienen en cuenta. Cada prueba se hace con un periodo posterior al de
   la anterior.
+
+## Alarmas
+
+Versión 3. El programa `configuracion_alarmas.py` crea en el perfil de
+activo «Zona» tres reglas de alarma (Alarms → Alarm rules). Cada regla
+vigila las ocho zonas por separado:
+
+| Regla | Gravedad | Salta con | Se apaga con |
+|---|---|---|---|
+| Nivel amarillo o superior | Warning | `nivel_codigo` ≥ 1 | `nivel_codigo_para_apagar` < 1 |
+| Nivel naranja o superior | Major | `nivel_codigo` ≥ 2 | `nivel_codigo_para_apagar` < 2 |
+| Nivel rojo | Critical | `nivel_codigo` = 3 | `nivel_codigo_para_apagar` < 3 |
+
+```bash
+python -m thingsboard.configuracion_alarmas
+```
+
+Se puede ejecutar varias veces: las reglas que ya existen se actualizan.
+
+**Histéresis.** Una alarma salta al pasar el umbral (p. ej., 25,0 °C) y
+solo se apaga cuando el WBGT medio baja 0,5 °C por debajo (24,5 °C). Sin
+ese margen, con la media justo en un umbral, la alarma saltaría y se
+apagaría cada pocos minutos, y cada vez sería un aviso. La densidad alta
+sube un grado los dos niveles, sin margen.
+
+**Por qué tres alarmas y no una.** ThingsBoard sube la gravedad de una
+alarma encendida, pero nunca la baja (`AlarmCalculatedFieldState`,
+versión 4.4.1). Con una sola alarma, una zona que llega a rojo seguiría
+en rojo hasta volver a verde. Con tres, al bajar de rojo a naranja se
+apaga «Nivel rojo» y siguen «Nivel naranja o superior» y «Nivel amarillo
+o superior».
+
+**Hora de la alarma.** La alarma empieza con la hora del dato que la hace
+saltar (hora simulada de julio). La hora a la que se apaga es la hora
+real, porque ThingsBoard la pone así.
+
+**Antes de una prueba.** Las reglas, como los campos calculados,
+rechazan los datos más antiguos que el último que han leído. Por eso,
+en la primera prueba, se crean después del borrado y antes de la
+simulación.
 
 ## Plano del panel
 
