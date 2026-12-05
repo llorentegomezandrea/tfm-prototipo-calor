@@ -36,9 +36,12 @@ Tres detalles importan:
   calculados su valor por defecto con la hora actual, calculan resultados
   con esa hora y después rechazan los datos de julio por ser más antiguos.
 - Reiniciar un campo es guardarlo dos veces. ThingsBoard solo reinicia su
-  memoria si cambian sus argumentos, así que primero se guarda con los
-  valores por defecto escritos de otra forma («0» pasa a «0.0»), que es el
-  mismo número, y después otra vez como estaba.
+  memoria si cambian sus argumentos, así que primero se guarda con un
+  cambio que no altera el cálculo y después otra vez como estaba. En los
+  argumentos con valor por defecto, el mismo número escrito de otra forma
+  («0» pasa a «0.0»). En los del tipo Time series rolling, que no tienen
+  valor por defecto, un valor menos en el máximo de valores guardados
+  (1000 pasa a 999).
 - Borrar o reiniciar una capa hace que la capa de encima calcule con la
   hora actual. Por eso se limpia de abajo arriba y se espera 20 segundos
   tras cada borrado y cada reinicio (los campos de las zonas calculan como
@@ -102,6 +105,10 @@ INTENTOS_MAXIMOS: int = 3
 # Tipo de los campos calculados que agrupan los datos de los dispositivos de
 # cada zona.
 TIPO_AGRUPACION: str = "RELATED_ENTITIES_AGGREGATION"
+
+# Tipo de los argumentos que guardan los valores de una ventana de tiempo
+# (Time series rolling).
+TIPO_ARGUMENTO_VENTANA: str = "TS_ROLLING"
 
 # Capas de campos calculados, de abajo arriba.
 GRUPO_CAMARAS: str = "camaras"
@@ -207,7 +214,14 @@ def mismo_numero_escrito_distinto(texto: str) -> str:
 
 
 def cambiar_valores_por_defecto(campo: dict) -> tuple[dict, int]:
-    """Copia el campo con los valores por defecto escritos de otra forma.
+    """Copia el campo con un cambio en sus argumentos que no altera el
+    cálculo.
+
+    - Argumento con valor por defecto: el mismo número escrito de otra
+      forma.
+    - Argumento del tipo Time series rolling: un valor menos en el máximo
+      de valores guardados. Si no tiene máximo, un milisegundo más en la
+      ventana de tiempo.
 
     Returns:
         La copia del campo y cuántos argumentos se han cambiado.
@@ -217,10 +231,17 @@ def cambiar_valores_por_defecto(campo: dict) -> tuple[dict, int]:
     cambiados = 0
     for argumento in argumentos.values():
         valor = argumento.get("defaultValue")
+        tipo = (argumento.get("refEntityKey") or {}).get("type")
         if valor not in (None, ""):
             argumento["defaultValue"] = mismo_numero_escrito_distinto(
                 str(valor),
             )
+            cambiados += 1
+        elif tipo == TIPO_ARGUMENTO_VENTANA:
+            if argumento.get("limit"):
+                argumento["limit"] = int(argumento["limit"]) - 1
+            else:
+                argumento["timeWindow"] = int(argumento["timeWindow"]) + 1
             cambiados += 1
     return copia, cambiados
 
@@ -256,8 +277,8 @@ def reiniciar_campos_calculados(
         cambiado, cambiados = cambiar_valores_por_defecto(original)
         if not cambiados:
             registro.warning(
-                "El campo «%s» no tiene valores por defecto y no se puede "
-                "reiniciar", original["name"],
+                "El campo «%s» no tiene argumentos que se puedan cambiar y "
+                "no se puede reiniciar", original["name"],
             )
             continue
         guardado = cliente.guardar_campo_calculado(cambiado)

@@ -16,7 +16,14 @@
 // campo «Densidad de la zona»):
 // - thn, tg y ta: últimas medidas de temperatura húmeda natural, de globo
 //   y del aire, del tipo Time series rolling con una ventana de 1 hora.
-// - densidad: última densidad máxima de las cámaras (Latest telemetry).
+// - densidad: densidades máximas de las cámaras, también del tipo Time
+//   series rolling con una ventana de 1 hora. El script usa la última.
+//   No es del tipo Latest telemetry porque ese tipo guarda en memoria la
+//   hora de su último valor y rechaza los valores más antiguos. Si al
+//   borrar los datos se queda un momento con la hora actual, rechaza todas
+//   las densidades de julio y la densidad no sube el nivel. El tipo Time
+//   series rolling acepta los valores de cualquier hora, igual que las
+//   temperaturas, que nunca han dado este problema.
 //
 // Se pega en ThingsBoard dentro de la función
 // «function calculate(ctx, densidad, ta, tg, thn)», sin esa primera línea
@@ -94,7 +101,13 @@ foreach (umbral : UMBRALES_WBGT) {
     }
 }
 
-var densidadAlta = densidad >= DENSIDAD_ALTA;
+// Densidad: la última de la ventana. Al empezar la simulación puede no
+// haber llegado todavía ninguna; entonces cuenta como 0.
+var densidadUltima = 0.0;
+if (densidad.count() > 0) {
+    densidadUltima = densidad.last();
+}
+var densidadAlta = densidadUltima >= DENSIDAD_ALTA;
 if (densidadAlta && indiceNivel < NIVEL_MAXIMO) {
     indiceNivel = indiceNivel + 1;
 }

@@ -156,8 +156,7 @@ como densidad alta. Sin decimales fijados, una zona sin público mostraba
 | Campo | Valor |
 |---|---|
 | Type | Script |
-| Argumentos (Time series rolling, entidad actual, ventana de 1 hora) | `thn` ← `temperatura_humeda_natural`; `tg` ← `temperatura_globo`; `ta` ← `temperatura_aire` |
-| Argumento (Latest telemetry, entidad actual, valor por defecto 0) | `densidad` ← `densidad_maxima` |
+| Argumentos (Time series rolling, entidad actual, ventana de 1 hora) | `thn` ← `temperatura_humeda_natural`; `tg` ← `temperatura_globo`; `ta` ← `temperatura_aire`; `densidad` ← `densidad_maxima` |
 | Script | TBEL, con el código de `campos_calculados/nivel_alerta_actual.tbel` |
 | Output | Time series (la hora la pone el script) |
 | Strategy | Process right away |
@@ -167,6 +166,12 @@ de 14:00 a 15:00: THN de 20,10 a 20,74 °C, TG de 51,0 a 53,36 °C y TA de
 33,6 a 35,1 °C. Resultado: 6 medidas en la media (la de las 14:00 queda
 fuera), `wbgt` 28,7, `wbgt_media_hora` 28,38 y `nivel_actual` Naranja con
 densidad 2,5; Rojo con densidad 3,2.
+
+La densidad es del tipo Time series rolling y no Latest telemetry. Con
+Latest telemetry, el campo guarda la hora del último valor y rechaza los
+más antiguos. En la simulación del 3 al 4 de diciembre se quedó con una
+hora posterior a julio y rechazó todas las densidades: la zona Z1 tenía
+3,00 personas/m² a las 22:30 del 8 de julio y siguió en verde.
 
 Guarda en la zona `wbgt`, `wbgt_media_hora`, `medidas_media_hora`,
 `densidad_alta`, `nivel_actual` (Verde, Amarillo, Naranja o Rojo) y
