@@ -15,6 +15,14 @@ Cada regla:
   los umbrales 0,5 °C más bajos, así que la alarma no salta y se apaga
   cada pocos minutos cuando el WBGT medio está justo en un umbral.
 
+En el perfil «Zona» crea también la regla «Posible fallo de estación»:
+salta cuando el programa de previsión avisa de que la estación de esa zona
+se aleja de las demás, y se apaga cuando deja de avisar.
+
+En el perfil de cada tipo de equipo de las estaciones crea «Dato no
+válido» (una temperatura fuera del rango de medida del sensor) y «Equipo
+sin datos» (el equipo pasa a inactivo). Avisan al técnico.
+
 Además, crea el perfil y el activo «Recinto» y, en ese perfil, la regla
 «Previsión menos fiable»: salta cuando el programa de previsión avisa de
 que lo medido se aleja de lo previsto en las ocho zonas, y se apaga cuando
@@ -39,17 +47,30 @@ import logging
 import requests
 
 from configuracion.alarmas import (
+    CLAVE_ACTIVO,
     CLAVE_NIVEL,
     CLAVE_NIVEL_PARA_APAGAR,
+    CLAVE_POSIBLE_FALLO,
     CLAVE_PREVISION_MENOS_FIABLE,
     CLAVE_WBGT_MEDIA_HORA,
     DETALLES_ALARMA,
+    DETALLES_ALARMA_DATO_NO_VALIDO,
+    DETALLES_ALARMA_FALLO,
     DETALLES_ALARMA_PREVISION,
+    DETALLES_ALARMA_SIN_DATOS,
+    GRAVEDAD_ALARMA_DATO_NO_VALIDO,
+    GRAVEDAD_ALARMA_FALLO,
     GRAVEDAD_ALARMA_PREVISION,
+    GRAVEDAD_ALARMA_SIN_DATOS,
+    NOMBRE_ALARMA_DATO_NO_VALIDO,
+    NOMBRE_ALARMA_FALLO,
     NOMBRE_ALARMA_PREVISION,
+    NOMBRE_ALARMA_SIN_DATOS,
     REGLAS_ALARMA_NIVEL,
     VALOR_POR_DEFECTO,
+    VALOR_POR_DEFECTO_ACTIVO,
     VALOR_POR_DEFECTO_PREVISION,
+    VALOR_POR_DEFECTO_TEMPERATURA,
     ReglaAlarmaNivel,
 )
 from configuracion.plataforma_thingsboard import (
@@ -58,6 +79,7 @@ from configuracion.plataforma_thingsboard import (
     PERFIL_RECINTO,
     PERFIL_ZONA,
 )
+from configuracion.validez_datos import RANGOS_VALIDOS, RangoValido
 from simulacion.terminal.mensajes_terminal import configurar_mensajes
 from thingsboard.cliente_api_thingsboard import ClienteThingsBoard
 
@@ -167,38 +189,171 @@ def definicion_regla(regla: ReglaAlarmaNivel, id_perfil: dict) -> dict:
     }
 
 
-def definicion_regla_prevision(id_perfil: dict) -> dict:
-    """Construye la regla «Previsión menos fiable» del perfil «Recinto»."""
+def definicion_regla_booleana(
+    nombre: str,
+    gravedad: str,
+    clave: str,
+    detalles: str,
+    id_perfil: dict,
+) -> dict:
+    """Construye una regla que salta con una clave a true y se apaga a false.
+
+    Sirve para «Previsión menos fiable» (perfil «Recinto») y «Posible fallo
+    de estación» (perfil «Zona»), que avisan con un sí o un no del programa
+    de previsión.
+    """
     return {
         "entityId": id_perfil,
-        "name": NOMBRE_ALARMA_PREVISION,
+        "name": nombre,
         "configuration": {
             "type": "ALARM",
             "arguments": {
-                CLAVE_PREVISION_MENOS_FIABLE: argumento_activo(
-                    CLAVE_PREVISION_MENOS_FIABLE,
-                    VALOR_POR_DEFECTO_PREVISION,
-                ),
+                clave: argumento_activo(clave, VALOR_POR_DEFECTO_PREVISION),
             },
             "createRules": {
-                GRAVEDAD_ALARMA_PREVISION: {
+                gravedad: {
                     "condition": condicion_sencilla(
-                        CLAVE_PREVISION_MENOS_FIABLE, "BOOLEAN", IGUAL, True,
+                        clave, "BOOLEAN", IGUAL, True,
                     ),
-                    "alarmDetails": DETALLES_ALARMA_PREVISION,
+                    "alarmDetails": detalles,
                 },
             },
             "clearRule": {
                 "condition": condicion_sencilla(
-                    CLAVE_PREVISION_MENOS_FIABLE, "BOOLEAN", IGUAL, False,
+                    clave, "BOOLEAN", IGUAL, False,
                 ),
             },
             "propagate": False,
         },
         "additionalInfo": {
             "description": (
-                f"Salta con {CLAVE_PREVISION_MENOS_FIABLE} = true y se apaga "
-                "con false (TFM, prototipo v3)"
+                f"Salta con {clave} = true y se apaga con false "
+                "(TFM, prototipo v3)"
+            ),
+        },
+    }
+
+
+# Nombre del argumento con la temperatura en la regla «Dato no válido». Es
+# el que se usa en sus detalles («${valor}»).
+ARGUMENTO_VALOR: str = "valor"
+
+
+def condicion_rango(minimo: float, maximo: float, dentro: bool) -> dict:
+    """Condición que mira si «valor» está dentro o fuera de un rango.
+
+    Args:
+        minimo: valor más bajo del rango, incluido.
+        maximo: valor más alto del rango, incluido.
+        dentro: True para «dentro del rango» (para apagar la alarma) y
+            False para «fuera del rango» (para encenderla).
+    """
+    if dentro:
+        operacion = "AND"
+        comparaciones = (("GREATER_OR_EQUAL", minimo), ("LESS_OR_EQUAL", maximo))
+    else:
+        operacion = "OR"
+        comparaciones = (("LESS", minimo), ("GREATER", maximo))
+    return {
+        "type": "SIMPLE",
+        "expression": {
+            "type": "SIMPLE",
+            "operation": "AND",
+            "filters": [{
+                "argument": ARGUMENTO_VALOR,
+                "valueType": "NUMERIC",
+                "operation": operacion,
+                "predicates": [
+                    {
+                        "type": "NUMERIC",
+                        "operation": comparacion,
+                        "value": {"staticValue": valor},
+                    }
+                    for comparacion, valor in comparaciones
+                ],
+            }],
+        },
+    }
+
+
+def definicion_regla_dato_no_valido(
+    rango: RangoValido, id_perfil: dict,
+) -> dict:
+    """Regla «Dato no válido» del perfil de un tipo de equipo."""
+    return {
+        "entityId": id_perfil,
+        "name": NOMBRE_ALARMA_DATO_NO_VALIDO,
+        "configuration": {
+            "type": "ALARM",
+            "arguments": {
+                ARGUMENTO_VALOR: argumento_activo(
+                    rango.clave, VALOR_POR_DEFECTO_TEMPERATURA,
+                ),
+            },
+            "createRules": {
+                GRAVEDAD_ALARMA_DATO_NO_VALIDO: {
+                    "condition": condicion_rango(
+                        rango.minimo_c, rango.maximo_c, dentro=False,
+                    ),
+                    "alarmDetails": DETALLES_ALARMA_DATO_NO_VALIDO,
+                },
+            },
+            "clearRule": {
+                "condition": condicion_rango(
+                    rango.minimo_c, rango.maximo_c, dentro=True,
+                ),
+            },
+            "propagate": False,
+        },
+        "additionalInfo": {
+            "description": (
+                f"Salta con {rango.clave} fuera de {rango.minimo_c} … "
+                f"{rango.maximo_c} °C (TFM, prototipo v3)"
+            ),
+        },
+    }
+
+
+def definicion_regla_sin_datos(id_perfil: dict) -> dict:
+    """Regla «Equipo sin datos» del perfil de un tipo de equipo.
+
+    Lee el atributo de servidor «active», que ThingsBoard pone a false
+    cuando el equipo pasa su tiempo de inactividad sin enviar nada.
+    """
+    return {
+        "entityId": id_perfil,
+        "name": NOMBRE_ALARMA_SIN_DATOS,
+        "configuration": {
+            "type": "ALARM",
+            "arguments": {
+                CLAVE_ACTIVO: {
+                    "refEntityKey": {
+                        "key": CLAVE_ACTIVO,
+                        "type": "ATTRIBUTE",
+                        "scope": "SERVER_SCOPE",
+                    },
+                    "defaultValue": VALOR_POR_DEFECTO_ACTIVO,
+                },
+            },
+            "createRules": {
+                GRAVEDAD_ALARMA_SIN_DATOS: {
+                    "condition": condicion_sencilla(
+                        CLAVE_ACTIVO, "BOOLEAN", IGUAL, False,
+                    ),
+                    "alarmDetails": DETALLES_ALARMA_SIN_DATOS,
+                },
+            },
+            "clearRule": {
+                "condition": condicion_sencilla(
+                    CLAVE_ACTIVO, "BOOLEAN", IGUAL, True,
+                ),
+            },
+            "propagate": False,
+        },
+        "additionalInfo": {
+            "description": (
+                "Salta cuando el equipo pasa a inactivo y se apaga cuando "
+                "vuelve a enviar (TFM, prototipo v3)"
             ),
         },
     }
@@ -251,22 +406,53 @@ def reglas_por_nombre(cliente: ClienteThingsBoard, id_perfil: dict) -> dict:
 
 
 def guardar_reglas(cliente: ClienteThingsBoard, id_perfil: dict) -> None:
-    """Crea o actualiza las tres reglas del nivel en el perfil «Zona»."""
+    """Crea o actualiza las reglas del perfil «Zona»: las tres del nivel y
+    la de «Posible fallo de estación»."""
     existentes = reglas_por_nombre(cliente, id_perfil)
     for regla in REGLAS_ALARMA_NIVEL:
         guardar_regla(
             cliente, definicion_regla(regla, id_perfil), existentes,
+        )
+    guardar_regla(cliente, definicion_regla_booleana(
+        NOMBRE_ALARMA_FALLO,
+        GRAVEDAD_ALARMA_FALLO,
+        CLAVE_POSIBLE_FALLO,
+        DETALLES_ALARMA_FALLO,
+        id_perfil,
+    ), existentes)
+
+
+def guardar_reglas_equipos(cliente: ClienteThingsBoard) -> None:
+    """Crea o actualiza «Dato no válido» y «Equipo sin datos» en el perfil
+    de cada tipo de equipo de las estaciones."""
+    for rango in RANGOS_VALIDOS:
+        id_perfil = cliente.buscar_perfil_dispositivo(rango.perfil)
+        if id_perfil is None:
+            raise RuntimeError(
+                f"No existe el perfil de dispositivo «{rango.perfil}». Lo "
+                "crea la integración MQTT con el primer mensaje del equipo."
+            )
+        existentes = reglas_por_nombre(cliente, id_perfil)
+        registro.info("Perfil «%s»:", rango.perfil)
+        guardar_regla(
+            cliente, definicion_regla_dato_no_valido(rango, id_perfil),
+            existentes,
+        )
+        guardar_regla(
+            cliente, definicion_regla_sin_datos(id_perfil), existentes,
         )
 
 
 def guardar_regla_prevision(cliente: ClienteThingsBoard) -> None:
     """Crea o actualiza la regla «Previsión menos fiable» del recinto."""
     id_perfil = preparar_recinto(cliente)
-    guardar_regla(
-        cliente,
-        definicion_regla_prevision(id_perfil),
-        reglas_por_nombre(cliente, id_perfil),
-    )
+    guardar_regla(cliente, definicion_regla_booleana(
+        NOMBRE_ALARMA_PREVISION,
+        GRAVEDAD_ALARMA_PREVISION,
+        CLAVE_PREVISION_MENOS_FIABLE,
+        DETALLES_ALARMA_PREVISION,
+        id_perfil,
+    ), reglas_por_nombre(cliente, id_perfil))
 
 
 def leer_argumentos() -> argparse.Namespace:
@@ -274,7 +460,8 @@ def leer_argumentos() -> argparse.Namespace:
     analizador = argparse.ArgumentParser(
         description=(
             "Crea en ThingsBoard las tres reglas de alarma del nivel de "
-            "alerta, con histéresis, y la regla «Previsión menos fiable»."
+            "alerta, con histéresis, y las de «Previsión menos fiable» y "
+            "«Posible fallo de estación»."
         ),
         epilog=(
             "Prototipo del TFM «Diseño de una arquitectura IoT para la "
@@ -305,6 +492,7 @@ def main() -> None:
             )
         guardar_reglas(cliente, id_perfil)
         guardar_regla_prevision(cliente)
+        guardar_reglas_equipos(cliente)
     except (RuntimeError, requests.RequestException) as error:
         registro.error("%s", error)
         # ThingsBoard explica en la respuesta por qué no acepta una regla.
@@ -312,7 +500,8 @@ def main() -> None:
             registro.error("Respuesta de ThingsBoard: %s", error.response.text)
         raise SystemExit(CODIGO_SALIDA_ERROR) from error
     registro.info(
-        "Terminado: %d reglas de alarma", len(REGLAS_ALARMA_NIVEL) + 1,
+        "Terminado: %d reglas de alarma",
+        len(REGLAS_ALARMA_NIVEL) + 2 + 2 * len(RANGOS_VALIDOS),
     )
 
 

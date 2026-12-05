@@ -7,6 +7,9 @@ Contiene:
 - Las tres reglas de alarma de cada zona, una por cada umbral del nivel.
 - Las claves de ThingsBoard que usan las reglas.
 - La alarma «Previsión menos fiable» del recinto.
+- La alarma «Posible fallo de estación» de cada zona.
+- Las alarmas «Dato no válido» y «Equipo sin datos» de cada equipo de las
+  estaciones.
 
 Cada zona tiene tres alarmas, una por cada nivel que hay que vigilar:
 
@@ -108,4 +111,53 @@ CLAVE_PREVISION_MENOS_FIABLE: str = "prevision_menos_fiable"
 VALOR_POR_DEFECTO_PREVISION: str = "false"
 DETALLES_ALARMA_PREVISION: str = (
     "Lo medido se aleja más de 2 °C de lo previsto en las ocho zonas"
+)
+
+
+# =============================================================================
+# Posible fallo de estación
+# =============================================================================
+
+# Alarma de cada zona. Salta cuando el programa de previsión avisa de que
+# el WBGT medido en esa zona se aleja más de 2 °C de lo normal en las
+# demás, y se apaga cuando deja de avisar. El aviso va al técnico, que
+# revisa la estación (por ejemplo, que la mecha del termómetro húmedo esté
+# mojada).
+NOMBRE_ALARMA_FALLO: str = "Posible fallo de estación"
+GRAVEDAD_ALARMA_FALLO: str = "MAJOR"
+CLAVE_POSIBLE_FALLO: str = "posible_fallo_estacion"
+DETALLES_ALARMA_FALLO: str = (
+    "El WBGT de la estación se aleja más de 2 °C del de las demás zonas"
+)
+
+
+# =============================================================================
+# Dato no válido y equipo sin datos (alarmas de cada equipo)
+# =============================================================================
+
+# Las dos se configuran en el perfil de cada tipo de equipo de las
+# estaciones, así que cada equipo tiene la suya (p. ej., Z5-THN). Avisan al
+# técnico. Junto con «Posible fallo de estación», son los tres casos de
+# aviso al técnico del apartado 4.2.4.2.
+
+# Salta cuando una temperatura sale del rango de medida de su sensor
+# (configuracion/validez_datos.py) y se apaga con el siguiente dato bueno.
+NOMBRE_ALARMA_DATO_NO_VALIDO: str = "Dato no válido"
+GRAVEDAD_ALARMA_DATO_NO_VALIDO: str = "MAJOR"
+# Valor de la clave antes del primer dato: uno dentro de todos los rangos.
+VALOR_POR_DEFECTO_TEMPERATURA: str = "20"
+DETALLES_ALARMA_DATO_NO_VALIDO: str = (
+    "Valor recibido: ${valor} °C, fuera del rango de medida del sensor"
+)
+
+# Salta cuando ThingsBoard marca el equipo como inactivo, porque no ha
+# enviado nada en su tiempo de inactividad (atributo «inactivityTimeout»),
+# y se apaga cuando vuelve a enviar. ThingsBoard guarda si está activo en el
+# atributo de servidor «active».
+NOMBRE_ALARMA_SIN_DATOS: str = "Equipo sin datos"
+GRAVEDAD_ALARMA_SIN_DATOS: str = "MAJOR"
+CLAVE_ACTIVO: str = "active"
+VALOR_POR_DEFECTO_ACTIVO: str = "true"
+DETALLES_ALARMA_SIN_DATOS: str = (
+    "El equipo no ha enviado datos en su tiempo de inactividad"
 )

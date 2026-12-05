@@ -4,12 +4,16 @@ Configuración de los usuarios del festival en ThingsBoard.
 Crea los dos usuarios de la versión 3 (configuracion/usuarios.py), el
 director del PAE y el técnico de mantenimiento. Hace cuatro pasos:
 
-1. Crea el rol «Usuario del festival», que puede leer todo y gestionar las
-   alarmas, pero no cambiar la configuración.
+1. Crea el rol de cada uno: «Director del festival» y «Técnico del
+   festival». Solo tienen los permisos que necesitan y ninguno puede
+   cambiar la configuración.
 2. Crea un grupo de usuarios para cada uno («Director del PAE» y
-   «Técnicos de mantenimiento») y les da ese rol.
-3. Crea cada usuario dentro de su grupo, con el panel del director como
-   página de inicio y ThingsBoard en español.
+   «Técnicos de mantenimiento») y le da su rol. Si el grupo tenía otro
+   rol (p. ej., el «Usuario del festival» de una prueba anterior), se lo
+   quita.
+3. Crea cada usuario dentro de su grupo, con ThingsBoard en español. El
+   director entra a su panel; el técnico no tiene panel, entra a sus
+   avisos y a la lista de alarmas.
 4. Muestra el enlace para que cada usuario ponga su contraseña. La
    contraseña no pasa por este programa ni se guarda en ningún archivo.
 
@@ -33,12 +37,9 @@ import os
 import requests
 
 from configuracion.usuarios import (
-    DESCRIPCION_ROL,
     IDIOMA,
-    PANEL_INICIO,
-    PERMISOS_ROL,
-    ROL_USUARIOS_FESTIVAL,
     USUARIOS_FESTIVAL,
+    RolFestival,
     UsuarioFestival,
 )
 from simulacion.terminal.mensajes_terminal import configurar_mensajes
@@ -61,20 +62,19 @@ CODIGO_SALIDA_ERROR: int = 1
 # Pasos
 # =============================================================================
 
-def preparar_rol(cliente: ClienteThingsBoard) -> dict:
-    """Paso 1. Crea o actualiza el rol y devuelve su identificador."""
-    rol = cliente.buscar_rol(ROL_USUARIOS_FESTIVAL) or {}
-    existia = bool(rol)
-    rol.update({
-        "name": ROL_USUARIOS_FESTIVAL,
+def preparar_rol(cliente: ClienteThingsBoard, rol: RolFestival) -> dict:
+    """Paso 1. Crea o actualiza un rol y devuelve su identificador."""
+    datos = cliente.buscar_rol(rol.nombre) or {}
+    existia = bool(datos)
+    datos.update({
+        "name": rol.nombre,
         "type": "GENERIC",
-        "permissions": PERMISOS_ROL,
-        "additionalInfo": {"description": DESCRIPCION_ROL},
+        "permissions": rol.permisos,
+        "additionalInfo": {"description": rol.descripcion},
     })
-    guardado = cliente.guardar_rol(rol)
+    guardado = cliente.guardar_rol(datos)
     registro.info(
-        "Rol «%s» %s", ROL_USUARIOS_FESTIVAL,
-        "actualizado" if existia else "creado",
+        "Rol «%s» %s", rol.nombre, "actualizado" if existia else "creado",
     )
     return guardado["id"]
 
@@ -85,21 +85,49 @@ def preparar_grupo(
     usuario: UsuarioFestival,
     id_rol: dict,
 ) -> dict:
-    """Paso 2. Crea el grupo del usuario, si no existe, y le da el rol."""
+    """Paso 2. Crea el grupo del usuario, si no existe, y le deja solo su
+    rol."""
     grupo = cliente.buscar_grupo_usuarios(id_tenant, usuario.grupo)
     if grupo is None:
         grupo = cliente.crear_grupo_usuarios(
             usuario.grupo, f"Grupo de usuarios «{usuario.grupo}» (TFM, v3)",
         )
         registro.info("Grupo «%s» creado", usuario.grupo)
-    roles = cliente.permisos_grupo(grupo["id"]["id"])
-    if not any(permiso["roleId"] == id_rol for permiso in roles):
+    tiene_su_rol = False
+    for permiso in cliente.permisos_grupo(grupo["id"]["id"]):
+        if permiso["roleId"] == id_rol:
+            tiene_su_rol = True
+        else:
+            cliente.quitar_permiso_grupo(permiso["id"]["id"])
+            registro.info(
+                "Al grupo «%s» se le quita un rol anterior", usuario.grupo,
+            )
+    if not tiene_su_rol:
         cliente.dar_rol_a_grupo(grupo["id"], id_rol)
         registro.info(
             "El grupo «%s» tiene ahora el rol «%s»",
-            usuario.grupo, ROL_USUARIOS_FESTIVAL,
+            usuario.grupo, usuario.rol.nombre,
         )
     return grupo["id"]
+
+
+def buscar_panel_inicio(
+    cliente: ClienteThingsBoard, usuario: UsuarioFestival,
+) -> dict | None:
+    """Devuelve el panel de inicio del usuario, o None si no tiene.
+
+    Raises:
+        RuntimeError: si tiene panel y no está importado en ThingsBoard.
+    """
+    if usuario.panel_inicio is None:
+        return None
+    id_panel = cliente.buscar_panel(usuario.panel_inicio)
+    if id_panel is None:
+        raise RuntimeError(
+            f"No existe el panel «{usuario.panel_inicio}». Impórtalo antes "
+            "desde Dashboards → Import."
+        )
+    return id_panel
 
 
 def leer_correo(usuario: UsuarioFestival) -> str:
@@ -120,19 +148,25 @@ def preparar_usuario(
     cliente: ClienteThingsBoard,
     usuario: UsuarioFestival,
     id_grupo: dict,
-    id_panel: dict,
+    id_panel: dict | None,
 ) -> dict:
-    """Paso 3. Crea o actualiza el usuario dentro de su grupo."""
+    """Paso 3. Crea o actualiza el usuario dentro de su grupo.
+
+    Args:
+        id_panel: panel que ve al entrar, o None si no tiene panel.
+    """
     correo = leer_correo(usuario)
     datos = cliente.buscar_usuario(correo) or {}
     existia = bool(datos)
     informacion = datos.get("additionalInfo") or {}
+    # Página de inicio: su panel, con la barra de arriba (donde está la
+    # campana de los avisos). Sin panel, ThingsBoard abre su página de
+    # inicio normal, desde la que se llega a las alarmas.
+    id_texto = id_panel["id"] if id_panel else None
     informacion.update({
-        # Página de inicio: el panel del director, con la barra de arriba
-        # (donde está la campana de los avisos).
-        "defaultDashboardId": id_panel["id"],
+        "defaultDashboardId": id_texto,
         "defaultDashboardFullscreen": False,
-        "homeDashboardId": id_panel["id"],
+        "homeDashboardId": id_texto,
         "homeDashboardHideToolbar": False,
         "lang": IDIOMA,
         "description": f"Usuario «{usuario.grupo}» del prototipo (TFM, v3)",
@@ -174,7 +208,7 @@ def leer_argumentos() -> argparse.Namespace:
     analizador = argparse.ArgumentParser(
         description=(
             "Crea en ThingsBoard los usuarios del director del PAE y del "
-            "técnico de mantenimiento, con sus grupos y su rol."
+            "técnico de mantenimiento, con sus grupos y sus roles."
         ),
         epilog=(
             "Prototipo del TFM «Diseño de una arquitectura IoT para la "
@@ -198,14 +232,9 @@ def main() -> None:
         cliente = ClienteThingsBoard()
         conectado = cliente.usuario_conectado()
         registro.info("Conectado como %s", conectado["email"])
-        id_panel = cliente.buscar_panel(PANEL_INICIO)
-        if id_panel is None:
-            raise RuntimeError(
-                f"No existe el panel «{PANEL_INICIO}». Impórtalo antes desde "
-                "Dashboards → Import."
-            )
-        id_rol = preparar_rol(cliente)
         for usuario in USUARIOS_FESTIVAL:
+            id_panel = buscar_panel_inicio(cliente, usuario)
+            id_rol = preparar_rol(cliente, usuario.rol)
             id_grupo = preparar_grupo(
                 cliente, conectado["tenantId"]["id"], usuario, id_rol,
             )

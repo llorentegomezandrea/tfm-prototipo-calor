@@ -13,6 +13,8 @@ MQTT. Hace cuatro pasos:
      del panel;
    - en cada cámara, la superficie de su área de medida (166,6 m²);
    - en cada equipo de estación, el tiempo de inactividad (30 minutos).
+     Con --velocidad (versión 3), ese tiempo se divide entre la velocidad
+     de la simulación, porque ThingsBoard lo cuenta en hora real.
 
 Se puede ejecutar varias veces: lo que ya existe no se vuelve a crear.
 Se ejecuta desde la raíz del repositorio, con ThingsBoard arrancado y el
@@ -140,8 +142,13 @@ def relacionar_dispositivo(
 
 def configurar_zona(
     cliente: ClienteThingsBoard, zona: Zona, id_perfil: dict,
+    velocidad: int = 1,
 ) -> int:
     """Hace los pasos 2 a 4 para una zona.
+
+    Args:
+        velocidad: velocidad de la simulación. El tiempo de inactividad se
+            divide entre ella (versión 3), ver leer_argumentos.
 
     Returns:
         El número de dispositivos relacionados con la zona.
@@ -158,6 +165,7 @@ def configurar_zona(
     )
     inactividad_ms = int(
         INACTIVIDAD_ESTACIONES.total_seconds() * MILISEGUNDOS_POR_SEGUNDO
+        / velocidad
     )
     superficie = (
         math.floor(SUPERFICIE_AREA_MEDIDA_M2 * FACTOR_REDONDEO_SUPERFICIE)
@@ -211,6 +219,17 @@ def leer_argumentos() -> argparse.Namespace:
         action="store_true",
         help="muestra también cada petición a ThingsBoard (DEBUG)",
     )
+    analizador.add_argument(
+        "--velocidad",
+        type=int,
+        default=1,
+        help=(
+            "velocidad a la que se va a simular (versión 3). ThingsBoard "
+            "cuenta el tiempo de inactividad en hora real, así que se divide "
+            "entre la velocidad: a velocidad 30, los 30 minutos pasan a ser "
+            "1 minuto real, que son 30 minutos simulados (por defecto, 1)"
+        ),
+    )
     return analizador.parse_args()
 
 
@@ -223,7 +242,14 @@ def main() -> None:
         registro.info("Conectado como %s", cliente.comprobar_acceso())
         id_perfil = preparar_perfil_zona(cliente)
         total = sum(
-            configurar_zona(cliente, zona, id_perfil) for zona in ZONAS
+            configurar_zona(cliente, zona, id_perfil, argumentos.velocidad)
+            for zona in ZONAS
+        )
+        registro.info(
+            "Tiempo de inactividad de los equipos de las estaciones: %s s "
+            "reales (velocidad %d)",
+            f"{INACTIVIDAD_ESTACIONES.total_seconds() / argumentos.velocidad:.0f}",
+            argumentos.velocidad,
         )
     except (RuntimeError, requests.RequestException) as error:
         registro.error("%s", error)

@@ -35,7 +35,7 @@ Mosquitto y ThingsBoard se ejecutan en contenedores de Docker.
 |---|---|---|
 | v1 | Nivel de alerta actual: programa de simulación y campos calculados | 4.3.2 |
 | v2 | Nivel de alerta previsto: programa de previsión | 4.3.3 |
-| v3 | Avisos y modos de funcionamiento | 4.3.4 |
+| v3 | Alarmas con histéresis, usuarios del festival y avisos al director y al técnico | 4.3.4 |
 
 ## Requisitos
 
@@ -111,3 +111,48 @@ título. Cinco son generales (las ocho zonas juntas) y dos son por zona:
 
 El nivel que se compara es solo el del calor, porque el CSV no guarda la
 densidad medida.
+
+## Alarmas, usuarios y avisos (versión 3)
+
+Se configuran en ThingsBoard con tres programas, por la API REST, en este
+orden (más detalle en `thingsboard/README.md`):
+
+```bash
+python -m thingsboard.configuracion_alarmas   # reglas de alarma
+python -m thingsboard.configuracion_usuarios  # director y técnico
+python -m thingsboard.configuracion_avisos    # avisos en la campana
+```
+
+- **Alarmas.** Tres por zona, una por umbral (amarillo, naranja y rojo),
+  que se apagan con 0,5 °C de margen (histéresis); «Previsión menos fiable»
+  en el activo «Recinto»; «Posible fallo de estación» en cada zona; y
+  «Dato no válido» y «Equipo sin datos» en cada equipo de las estaciones.
+- **Usuarios.** El director del PAE, con su panel, y el técnico de
+  mantenimiento, sin panel, cada uno en su grupo y con un rol que solo
+  tiene los permisos que necesita. Sus correos van en el `.env` (ver
+  `.env.example`).
+- **Avisos.** Al director, las alarmas del nivel y «Previsión menos
+  fiable»; al técnico, las de los equipos.
+
+Para probar los tres avisos al técnico (apartado 4.2.4.2), el simulador
+puede simular tres fallos, cada uno con sus horas:
+
+| Fallo | Opciones | Qué hace |
+|---|---|---|
+| Estación que se aleja de las demás | `--fallo-estacion Z3 --fallo-desde … [--fallo-hasta …]` | La THN de esa estación sube 4 °C (mecha seca del termómetro húmedo) |
+| Dato no válido | `--dato-no-valido Z5 --dato-no-valido-en …` | Ese sensor de temperatura húmeda natural envía 120 °C en ese instante |
+| Equipo sin datos | `--equipo-sin-datos Z6-TG --sin-datos-desde … --sin-datos-hasta …` | Ese equipo no envía nada en ese rato |
+
+```bash
+python -m thingsboard.configuracion_zonas --velocidad 30
+python -m simulacion.ejecutar_simulacion --velocidad 30 \
+    --fallo-estacion Z3 --fallo-desde "2026-07-09 15:00" \
+    --fallo-hasta "2026-07-09 17:00" \
+    --dato-no-valido Z5 --dato-no-valido-en "2026-07-09 20:00" \
+    --equipo-sin-datos Z6-TG --sin-datos-desde "2026-07-09 21:00" \
+    --sin-datos-hasta "2026-07-09 22:30"
+```
+
+El primer comando ajusta el tiempo de inactividad a la velocidad de la
+simulación, porque ThingsBoard lo cuenta en hora real (ver
+`thingsboard/README.md`).

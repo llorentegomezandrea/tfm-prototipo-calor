@@ -38,6 +38,7 @@ from configuracion.dispositivos import (
     TEMPERATURA_HUMEDA,
 )
 from configuracion.recinto import ZONA_HORARIA, ZONAS
+from configuracion.validez_datos import RANGO_TA, RANGO_TG, RANGO_THN
 from prevision.entrenamiento.wbgt_medido_por_hora import (
     UNA_HORA,
     MedidaWbgt,
@@ -102,6 +103,16 @@ def leer_mensaje_equipo(
     return codigo_zona, codigo_equipo, instante, valor
 
 
+def medida_valida(parcial: dict[str, float]) -> bool:
+    """Dice si las tres temperaturas de una estación están dentro del rango
+    de medida de su sensor (configuracion/validez_datos.py)."""
+    return (
+        RANGO_THN.contiene(parcial[TEMPERATURA_HUMEDA.codigo])
+        and RANGO_TG.contiene(parcial[GLOBO.codigo])
+        and RANGO_TA.contiene(parcial[METEOROLOGICO.codigo])
+    )
+
+
 # =============================================================================
 # Unión de las medidas
 # =============================================================================
@@ -153,7 +164,18 @@ class ReceptorMedidasEstaciones:
         self, codigo_zona: str, instante: datetime,
         parcial: dict[str, float],
     ) -> None:
-        """Calcula el WBGT de una estación completa y lo guarda."""
+        """Calcula el WBGT de una estación completa y lo guarda.
+
+        Si alguna temperatura está fuera del rango de medida de su sensor
+        (versión 3), la medida no se usa: es un dato no válido.
+        """
+        if not medida_valida(parcial):
+            registro.warning(
+                "%s, %s: dato no válido (fuera del rango del sensor); esa "
+                "medida no se usa", codigo_zona,
+                instante.strftime("%d/%m %H:%M"),
+            )
+            return
         wbgt = calcular_wbgt_ecuacion_1(
             parcial[TEMPERATURA_HUMEDA.codigo],
             parcial[GLOBO.codigo],

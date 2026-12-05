@@ -152,6 +152,23 @@ class ClienteThingsBoard:
                 return perfil["id"]
         return None
 
+    def buscar_perfil_dispositivo(self, nombre: str) -> dict | None:
+        """Busca un perfil de dispositivo por su nombre.
+
+        Returns:
+            Su identificador, p. ej., {"entityType": "DEVICE_PROFILE",
+            "id": "…"}, o None si no existe.
+        """
+        perfiles = self._pedir(
+            "GET",
+            "/deviceProfileInfos",
+            params={"pageSize": 100, "page": 0, "textSearch": nombre},
+        )["data"]
+        for perfil in perfiles:
+            if perfil["name"] == nombre:
+                return perfil["id"]
+        return None
+
     # --- Creación ------------------------------------------------------------
 
     def crear_perfil_activo(self, nombre: str, descripcion: str) -> dict:
@@ -383,6 +400,10 @@ class ClienteThingsBoard:
             "/groupPermission",
             json={"userGroupId": id_grupo, "roleId": id_rol},
         )
+
+    def quitar_permiso_grupo(self, id_permiso: str) -> None:
+        """Quita un rol a un grupo de usuarios (borra ese permiso)."""
+        self._pedir("DELETE", f"/groupPermission/{id_permiso}")
 
     def buscar_usuario(self, correo: str) -> dict | None:
         """Busca un usuario por su correo y lo devuelve completo."""

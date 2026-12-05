@@ -23,6 +23,17 @@ Se ejecuta desde la raíz del repositorio. Ejemplos:
     python -m simulacion.ejecutar_simulacion --desde "2026-07-08 21:00"
         --hasta "2026-07-09 01:00"
     python -m simulacion.ejecutar_simulacion --sin-envio --detallado
+    python -m simulacion.ejecutar_simulacion --fallo-estacion Z3
+        --fallo-desde "2026-07-09 15:00"
+
+Fallos simulados (versión 3), para probar los tres avisos al técnico:
+
+- --fallo-estacion Z3 --fallo-desde … [--fallo-hasta …]: la estación de
+  esa zona mide mal entre esas horas (estación que se aleja de las demás).
+- --dato-no-valido Z5 --dato-no-valido-en …: el sensor de temperatura
+  húmeda natural de esa zona envía un valor imposible en ese instante.
+- --equipo-sin-datos Z6-TG --sin-datos-desde … --sin-datos-hasta …: ese
+  equipo no envía nada entre esas horas.
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
 riesgo por estrés térmico en festivales al aire libre».
@@ -37,8 +48,10 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from configuracion.dispositivos import (
+    EQUIPOS_ESTACION,
     INTERVALO_CAMARAS,
     SEMILLA_VARIACION,
+    nombre_equipo,
     nombres_camaras,
 )
 from configuracion.escenario import (
@@ -72,10 +85,13 @@ from simulacion.envio_mqtt.envio_a_velocidad_simulada import (
     ordenar_por_hora,
     seleccionar_periodo,
 )
+from simulacion.envio_mqtt.equipo_sin_datos import quitar_mensajes_equipo
 from simulacion.envio_mqtt.mensaje_mqtt import MensajeMqtt
 from simulacion.estaciones_wbgt.calculo_temperaturas_liljegren import (
     calcular_temperaturas_todos_los_instantes,
 )
+from simulacion.estaciones_wbgt.dato_no_valido import aplicar_dato_no_valido
+from simulacion.estaciones_wbgt.fallo_estacion import aplicar_fallo_estacion
 from simulacion.estaciones_wbgt.medidas_estaciones_wbgt import (
     generar_medidas_estaciones,
 )
@@ -224,7 +240,82 @@ def leer_argumentos() -> argparse.Namespace:
         action="store_true",
         help="lo hace todo menos conectarse a Mosquitto, para probar",
     )
-    return analizador.parse_args()
+    analizador.add_argument(
+        "--fallo-estacion",
+        choices=[zona.codigo for zona in ZONAS],
+        help=(
+            "simula que la estación de esta zona mide mal (mecha seca del "
+            "termómetro húmedo), p. ej., Z3. Va con --fallo-desde"
+        ),
+    )
+    analizador.add_argument(
+        "--fallo-desde",
+        type=leer_fecha_hora,
+        help='hora desde la que falla la estación, p. ej., "2026-07-09 15:00"',
+    )
+    analizador.add_argument(
+        "--fallo-hasta",
+        type=leer_fecha_hora,
+        help="hora a la que la estación se arregla (opcional)",
+    )
+    analizador.add_argument(
+        "--dato-no-valido",
+        choices=[zona.codigo for zona in ZONAS],
+        help=(
+            "zona cuyo sensor de temperatura húmeda natural envía un valor "
+            "imposible. Va con --dato-no-valido-en"
+        ),
+    )
+    analizador.add_argument(
+        "--dato-no-valido-en",
+        type=leer_fecha_hora,
+        help='instante del valor imposible, p. ej., "2026-07-09 20:00"',
+    )
+    analizador.add_argument(
+        "--equipo-sin-datos",
+        choices=[
+            nombre_equipo(zona, equipo)
+            for zona in ZONAS for equipo in EQUIPOS_ESTACION
+        ],
+        help=(
+            "equipo que deja de enviar, p. ej., Z6-TG. Va con "
+            "--sin-datos-desde y --sin-datos-hasta"
+        ),
+    )
+    analizador.add_argument(
+        "--sin-datos-desde",
+        type=leer_fecha_hora,
+        help="hora desde la que el equipo no envía",
+    )
+    analizador.add_argument(
+        "--sin-datos-hasta",
+        type=leer_fecha_hora,
+        help="hora a la que el equipo vuelve a enviar",
+    )
+    argumentos = analizador.parse_args()
+    comprobar_opciones_juntas(analizador, argumentos, (
+        ("fallo_estacion", "fallo_desde"),
+        ("dato_no_valido", "dato_no_valido_en"),
+        ("equipo_sin_datos", "sin_datos_desde", "sin_datos_hasta"),
+    ))
+    if argumentos.fallo_hasta and not argumentos.fallo_estacion:
+        analizador.error("--fallo-hasta va con --fallo-estacion")
+    return argumentos
+
+
+def comprobar_opciones_juntas(
+    analizador: argparse.ArgumentParser,
+    argumentos: argparse.Namespace,
+    grupos: tuple[tuple[str, ...], ...],
+) -> None:
+    """Comprueba que las opciones de cada fallo van todas o ninguna."""
+    for grupo in grupos:
+        puestas = [getattr(argumentos, opcion) is not None for opcion in grupo]
+        if any(puestas) and not all(puestas):
+            nombres = ", ".join(
+                "--" + opcion.replace("_", "-") for opcion in grupo
+            )
+            analizador.error(f"{nombres} van juntas")
 
 
 def enviar_mensajes(
@@ -292,6 +383,15 @@ def main() -> None:
 
     anunciar_paso(4, "Medidas de las estaciones, con la variación")
     medidas = generar_medidas_estaciones(datos, temperaturas)
+    if argumentos.fallo_estacion:
+        medidas = aplicar_fallo_estacion(
+            medidas, argumentos.fallo_estacion, argumentos.fallo_desde,
+            argumentos.fallo_hasta,
+        )
+    if argumentos.dato_no_valido:
+        medidas = aplicar_dato_no_valido(
+            medidas, argumentos.dato_no_valido, argumentos.dato_no_valido_en,
+        )
 
     anunciar_paso(5, "Horario de actuaciones y densidad esperada")
     conciertos = leer_horario_actuaciones()
@@ -309,6 +409,13 @@ def main() -> None:
         crear_mensajes_estaciones(medidas) + crear_mensajes_camaras(recuentos)
     )
     registro.info("%d mensajes creados", len(mensajes))
+    if argumentos.equipo_sin_datos:
+        mensajes = quitar_mensajes_equipo(
+            mensajes,
+            argumentos.equipo_sin_datos,
+            argumentos.sin_datos_desde,
+            argumentos.sin_datos_hasta,
+        )
 
     anunciar_paso(8, "Envío de los mensajes a Mosquitto")
     enviar_mensajes(mensajes, argumentos)

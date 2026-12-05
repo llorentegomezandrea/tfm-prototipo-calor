@@ -5,7 +5,10 @@ Contiene:
 
 - Los destinatarios: el grupo del director y el de los técnicos.
 - Las plantillas: el texto de cada aviso.
-- Las reglas: qué alarmas avisan y a quién.
+- Las reglas: qué alarmas avisan y a quién. Al director, las del nivel y
+  «Previsión menos fiable»; al técnico, las de los equipos: «Posible fallo
+  de estación», «Dato no válido» y «Equipo sin datos» (los tres casos del
+  apartado 4.2.4.2).
 
 Los avisos llegan a la campana de ThingsBoard de cada usuario. Se avisa
 solo cuando una alarma salta, no cuando se apaga: así el director recibe un
@@ -29,8 +32,14 @@ Máster Universitario en Industria 4.0, UNIR, 2026
 
 from dataclasses import dataclass
 
-from configuracion.alarmas import NOMBRE_ALARMA_PREVISION, REGLAS_ALARMA_NIVEL
-from configuracion.usuarios import DIRECTOR
+from configuracion.alarmas import (
+    NOMBRE_ALARMA_DATO_NO_VALIDO,
+    NOMBRE_ALARMA_FALLO,
+    NOMBRE_ALARMA_PREVISION,
+    NOMBRE_ALARMA_SIN_DATOS,
+    REGLAS_ALARMA_NIVEL,
+)
+from configuracion.usuarios import DIRECTOR, TECNICO
 
 __author__ = "Andrea Llorente Gómez"
 
@@ -81,6 +90,42 @@ PLANTILLA_PREVISION: PlantillaAviso = PlantillaAviso(
     color="#1F4E79",
 )
 
+PLANTILLA_FALLO: PlantillaAviso = PlantillaAviso(
+    nombre="Posible fallo de estación",
+    asunto="${alarmOriginatorName}: posible fallo de estación",
+    texto=(
+        "La estación WBGT de la zona ${alarmOriginatorName} se aleja más de "
+        "2 °C de las demás zonas. Revísala: que la mecha del termómetro "
+        "húmedo esté mojada, que el globo no tenga sombra encima y que el "
+        "equipo meteorológico esté limpio."
+    ),
+    icono="build",
+    color="#7B3F99",
+)
+
+PLANTILLA_DATO_NO_VALIDO: PlantillaAviso = PlantillaAviso(
+    nombre="Dato no válido",
+    asunto="${alarmOriginatorName}: dato no válido",
+    texto=(
+        "El equipo ${alarmOriginatorName} ha enviado una temperatura fuera "
+        "del rango de medida de su sensor. Ese dato no se usa para el nivel "
+        "de la zona. Revisa el sensor y su cable."
+    ),
+    icono="error_outline",
+    color="#7B3F99",
+)
+
+PLANTILLA_SIN_DATOS: PlantillaAviso = PlantillaAviso(
+    nombre="Equipo sin datos",
+    asunto="${alarmOriginatorName}: sin datos",
+    texto=(
+        "El equipo ${alarmOriginatorName} no envía datos. Revisa que esté "
+        "encendido, su batería y su cobertura."
+    ),
+    icono="signal_cellular_off",
+    color="#7B3F99",
+)
+
 
 # =============================================================================
 # Reglas
@@ -115,6 +160,24 @@ REGLAS_AVISO: tuple[ReglaAviso, ...] = (
         plantilla=PLANTILLA_PREVISION,
         tipos_alarma=(NOMBRE_ALARMA_PREVISION,),
         grupo_destino=DIRECTOR.grupo,
+    ),
+    ReglaAviso(
+        nombre="Posible fallo de estación al técnico",
+        plantilla=PLANTILLA_FALLO,
+        tipos_alarma=(NOMBRE_ALARMA_FALLO,),
+        grupo_destino=TECNICO.grupo,
+    ),
+    ReglaAviso(
+        nombre="Dato no válido al técnico",
+        plantilla=PLANTILLA_DATO_NO_VALIDO,
+        tipos_alarma=(NOMBRE_ALARMA_DATO_NO_VALIDO,),
+        grupo_destino=TECNICO.grupo,
+    ),
+    ReglaAviso(
+        nombre="Equipo sin datos al técnico",
+        plantilla=PLANTILLA_SIN_DATOS,
+        tipos_alarma=(NOMBRE_ALARMA_SIN_DATOS,),
+        grupo_destino=TECNICO.grupo,
     ),
 )
 

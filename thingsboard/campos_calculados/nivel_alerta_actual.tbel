@@ -17,6 +17,10 @@
 //   cuando nivel_codigo_para_apagar baja. Así, con la media justo en un
 //   umbral (p. ej., 24,98 y 25,02 °C), la alarma no salta y se apaga cada
 //   pocos minutos. Es la histéresis de las alarmas.
+// - Desde la versión 3, las medidas con alguna temperatura fuera del rango
+//   de medida de su sensor (datos no válidos) no se usan. Así un valor
+//   imposible, como 120 °C, no cambia el nivel. La alarma «Dato no válido»
+//   del equipo avisa al técnico.
 //
 // Argumentos (los guarda en la zona el campo «Temperaturas de la zona» y el
 // campo «Densidad de la zona»):
@@ -65,6 +69,15 @@ var MARGEN_APAGADO_ALARMA = 0.5;
 var NIVELES = ["Verde", "Amarillo", "Naranja", "Rojo"];
 var NIVEL_MAXIMO = 3;
 
+// Rango de medida de cada sensor, en °C (configuracion/validez_datos.py):
+// THN 0 … 80 (DMA122), TG −5 … 95 (DL-BLG) y TA −50 … 60 (DL-ATM41G2).
+var THN_MINIMA = 0.0;
+var THN_MAXIMA = 80.0;
+var TG_MINIMA = -5.0;
+var TG_MAXIMA = 95.0;
+var TA_MINIMA = -50.0;
+var TA_MAXIMA = 60.0;
+
 // Densidad alta, en personas/m² (apartado 4.1.2).
 var DENSIDAD_ALTA = 3.0;
 
@@ -88,16 +101,27 @@ var inicioHora = ultimoInstante - MILISEGUNDOS_HORA;
 var sumaWbgt = 0.0;
 var numeroMedidas = 0;
 var wbgtUltimaMedida = 0.0;
+var instanteUltimaValida = 0L;
 foreach (medida : medidas) {
-    if (medida.ts > inicioHora) {
+    var valida = medida.v1 >= THN_MINIMA && medida.v1 <= THN_MAXIMA
+            && medida.v2 >= TG_MINIMA && medida.v2 <= TG_MAXIMA
+            && medida.v3 >= TA_MINIMA && medida.v3 <= TA_MAXIMA;
+    if (medida.ts > inicioHora && valida) {
         var wbgtMedida = PESO_THN * medida.v1 + PESO_TG * medida.v2
                 + PESO_TA * medida.v3;
         sumaWbgt = sumaWbgt + wbgtMedida;
         numeroMedidas = numeroMedidas + 1;
-        if (medida.ts == ultimoInstante) {
+        if (medida.ts > instanteUltimaValida) {
+            instanteUltimaValida = medida.ts;
             wbgtUltimaMedida = wbgtMedida;
         }
     }
+}
+
+// Si en la última hora no hay ninguna medida válida, no se calcula nada y
+// la zona se queda con su último nivel.
+if (numeroMedidas == 0) {
+    return {};
 }
 
 // Se redondea a 2 decimales antes de compararlo con los umbrales, para que
