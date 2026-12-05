@@ -456,14 +456,14 @@
                 {
                   "name": "peor_nivel_previsto_texto",
                   "type": "timeseries",
-                  "label": "Previsto 24 h",
+                  "label": "Peor previsto (24 h)",
                   "color": "#2196f3",
                   "settings": {
-                    "columnWidth": "130px",
+                    "columnWidth": "170px",
                     "useCellStyleFunction": false,
                     "cellStyleFunction": "",
                     "useCellContentFunction": true,
-                    "cellContentFunction": "// Peor nivel previsto en las 24 horas siguientes y su hora, p. ej.,\n// «Naranja 23:00», como una píldora del color de ese nivel. Lo envía el\n// programa de previsión (versión 2).\nvar ESTILOS_NIVELES = {\n    'Verde': {fondo: '#E3F4E6', texto: '#1E7A33'},\n    'Amarillo': {fondo: '#FFF6CC', texto: '#8A6D00'},\n    'Naranja': {fondo: '#FFE8D6', texto: '#B4530A'},\n    'Rojo': {fondo: '#FDE0E0', texto: '#B71C1C'}\n};\nif (!value) {\n    return '—';\n}\nvar nivel = String(value).split(' ')[0];\nvar estilo = ESTILOS_NIVELES[nivel];\nif (!estilo) {\n    return value;\n}\nreturn '<span style=\"display: inline-block; padding: 2px 12px; '\n    + 'border-radius: 12px; font-weight: 600; '\n    + 'background: ' + estilo.fondo + '; color: ' + estilo.texto + ';\">'\n    + value + '</span>';\n"
+                    "cellContentFunction": "// Peor nivel previsto en las 24 horas siguientes y la primera hora en que\n// se alcanza, como una píldora del color de ese nivel, p. ej., «Naranja a\n// las 23:00». Si las 24 horas son verdes, solo «Verde». El programa de\n// previsión (versión 2) envía el texto como «Naranja 23:00».\nvar ESTILOS_NIVELES = {\n    'Verde': {fondo: '#E3F4E6', texto: '#1E7A33'},\n    'Amarillo': {fondo: '#FFF6CC', texto: '#8A6D00'},\n    'Naranja': {fondo: '#FFE8D6', texto: '#B4530A'},\n    'Rojo': {fondo: '#FDE0E0', texto: '#B71C1C'}\n};\nif (!value) {\n    return '—';\n}\nvar partes = String(value).split(' ');\nvar nivel = partes[0];\nvar estilo = ESTILOS_NIVELES[nivel];\nif (!estilo) {\n    return value;\n}\nvar texto = nivel === 'Verde' || partes.length < 2\n    ? nivel : nivel + ' a las ' + partes[1];\nreturn '<span style=\"display: inline-block; padding: 2px 12px; '\n    + 'border-radius: 12px; font-weight: 600; '\n    + 'background: ' + estilo.fondo + '; color: ' + estilo.texto + ';\">'\n    + texto + '</span>';\n"
                   },
                   "aggregationType": null,
                   "units": null,
@@ -3103,6 +3103,67 @@
         "row": 8,
         "col": 12,
         "id": "67613267-82ae-4b2f-9857-f94c2957c163"
+      },
+      "e6196a65-eb0a-5a74-8057-c2f82f4d285a": {
+        "typeFullFqn": "system.cards.markdown_card",
+        "type": "latest",
+        "sizeX": 12,
+        "sizeY": 1,
+        "config": {
+          "datasources": [
+            {
+              "type": "entity",
+              "name": null,
+              "entityAliasId": "a64bdd18-ca61-e8cc-c340-e3a3557f6130",
+              "filterId": null,
+              "dataKeys": [
+                {
+                  "name": "niveles_previstos_24h",
+                  "type": "timeseries",
+                  "label": "niveles_previstos_24h",
+                  "color": "#2196f3",
+                  "settings": {},
+                  "aggregationType": null,
+                  "units": null,
+                  "decimals": null,
+                  "usePostProcessing": null,
+                  "postFuncBody": null
+                }
+              ],
+              "alarmFilterConfig": {
+                "statusList": [
+                  "ACTIVE"
+                ]
+              }
+            }
+          ],
+          "showTitle": true,
+          "backgroundColor": "#fff",
+          "color": "rgba(0, 0, 0, 0.87)",
+          "padding": "4px",
+          "settings": {
+            "useMarkdownTextFunction": true,
+            "markdownTextPattern": "",
+            "markdownTextFunction": "// Nivel previsto de cada zona en cada una de las 24 horas siguientes\n// (apartado 4.2.5 del TFM): una fila por zona y una casilla por hora, del\n// color del nivel. Lo envía el programa de previsión (versión 2) en la\n// clave niveles_previstos_24h, con una letra por hora (V verde, A amarillo,\n// N naranja, R rojo). La primera letra es la hora siguiente a la del\n// cálculo. Al pasar el ratón por una casilla se ve la zona, la hora y el\n// nivel.\nvar NIVELES = {\n    'V': {nombre: 'Verde', clase: 'n0'},\n    'A': {nombre: 'Amarillo', clase: 'n1'},\n    'N': {nombre: 'Naranja', clase: 'n2'},\n    'R': {nombre: 'Rojo', clase: 'n3'}\n};\nvar MILISEGUNDOS_HORA = 3600000;\nvar ZONA_HORARIA = {timeZone: 'Europe/Madrid'};\n\nfunction textoHora(milisegundos) {\n    return new Date(milisegundos).toLocaleTimeString('es-ES', Object.assign(\n        {hour: '2-digit', minute: '2-digit'}, ZONA_HORARIA));\n}\n\n// Día y mes con dos cifras, p. ej., «08/07».\nfunction textoDia(milisegundos) {\n    var partes = new Intl.DateTimeFormat('es-ES', Object.assign(\n        {day: 'numeric', month: 'numeric'}, ZONA_HORARIA))\n        .formatToParts(new Date(milisegundos));\n    var dia = partes.find(function (p) { return p.type === 'day'; }).value;\n    var mes = partes.find(function (p) { return p.type === 'month'; }).value;\n    return ('0' + dia).slice(-2) + '/' + ('0' + mes).slice(-2);\n}\n\nvar filas = data.filter(function (fila) {\n    return fila['niveles_previstos_24h'];\n}).sort(function (a, b) {\n    return String(a.entityName).localeCompare(String(b.entityName));\n});\nif (!filas.length) {\n    return '<div class=\"sin-prevision\">Todavía no hay previsión</div>';\n}\n\n// Hora del cálculo: la más reciente de las zonas (todas se calculan a la vez).\nvar horaCalculo = 0;\nfilas.forEach(function (fila) {\n    var hora = fila['niveles_previstos_24h|ts'];\n    if (hora > horaCalculo) {\n        horaCalculo = hora;\n    }\n});\n\n// Cabecera: la hora de cada casilla. Una línea más gruesa marca el cambio\n// de día (las 00:00).\nvar cabecera = '<th class=\"zona\"></th>';\nfor (var i = 1; i <= 24; i++) {\n    var hora = horaCalculo + i * MILISEGUNDOS_HORA;\n    var texto = textoHora(hora).substring(0, 2);\n    var clase = texto === '00' ? ' class=\"dia-nuevo\"' : '';\n    cabecera += '<th' + clase + '>' + texto + '</th>';\n}\n\nvar cuerpo = '';\nfilas.forEach(function (fila) {\n    var zona = fila.entityName;\n    var letras = String(fila['niveles_previstos_24h']);\n    var celdas = '<td class=\"zona\"><span class=\"codigo-zona '\n        + zona.toLowerCase() + '\">' + zona + '</span></td>';\n    for (var j = 0; j < 24; j++) {\n        var nivel = NIVELES[letras.charAt(j)];\n        var horaCasilla = horaCalculo + (j + 1) * MILISEGUNDOS_HORA;\n        var nuevoDia = textoHora(horaCasilla).substring(0, 2) === '00'\n            ? ' dia-nuevo' : '';\n        if (!nivel) {\n            celdas += '<td class=\"casilla sin-dato' + nuevoDia + '\"></td>';\n            continue;\n        }\n        celdas += '<td class=\"casilla ' + nivel.clase + nuevoDia\n            + '\" title=\"' + zona + ' · ' + textoHora(horaCasilla) + ' · '\n            + nivel.nombre + '\"></td>';\n    }\n    cuerpo += '<tr>' + celdas + '</tr>';\n});\n\nvar leyenda = Object.keys(NIVELES).map(function (letra) {\n    return '<span class=\"muestra ' + NIVELES[letra].clase + '\"></span>'\n        + NIVELES[letra].nombre;\n}).join('');\n\nreturn '<div class=\"previsto-horas\">'\n    + '<div class=\"calculo\">Calculado a las <b>' + textoHora(horaCalculo)\n    + '</b> del ' + textoDia(horaCalculo) + '<span class=\"leyenda\">'\n    + leyenda + '</span></div>'\n    + '<table><thead><tr>' + cabecera + '</tr></thead>'\n    + '<tbody>' + cuerpo + '</tbody></table></div>';\n",
+            "applyDefaultMarkdownStyle": false,
+            "markdownCss": "/* Tabla de casillas del nivel previsto hora a hora */\n.previsto-horas {\n    height: 100%;\n    display: flex;\n    flex-direction: column;\n    padding: 4px 10px;\n    box-sizing: border-box;\n    font-size: 12px;\n    color: #333333;\n}\n.calculo {\n    display: flex;\n    align-items: center;\n    margin-bottom: 4px;\n}\n.calculo b {\n    margin: 0 4px;\n}\n.leyenda {\n    margin-left: auto;\n}\n.muestra {\n    display: inline-block;\n    width: 12px;\n    height: 12px;\n    border-radius: 2px;\n    margin: 0 4px 0 12px;\n    vertical-align: middle;\n}\ntable {\n    flex: 1;\n    width: 100%;\n    border-collapse: separate;\n    border-spacing: 2px;\n    table-layout: fixed;\n}\nth {\n    font-weight: 600;\n    color: #555555;\n    text-align: center;\n}\nth.zona, td.zona {\n    width: 36px;\n}\n.casilla {\n    border-radius: 2px;\n}\n.dia-nuevo {\n    border-left: 2px solid #555555;\n}\n/* Colores de los niveles, los mismos que el plano */\n.n0 { background: #2EA043; }\n.n1 { background: #F5C800; }\n.n2 { background: #F07814; }\n.n3 { background: #D71E1E; }\n.sin-dato { background: #E0E0E0; }\n/* Código de cada zona con el color de su línea en los gráficos */\n.codigo-zona {\n    display: inline-block;\n    min-width: 22px;\n    padding: 1px 4px;\n    border-radius: 4px;\n    font-weight: 700;\n    text-align: center;\n}\n.z1 { background: #0D3B8C; color: #FFFFFF; }\n.z2 { background: #64B5F6; color: #212121; }\n.z3 { background: #6A1B9A; color: #FFFFFF; }\n.z4 { background: #F48FB1; color: #212121; }\n.z5 { background: #8D6E63; color: #FFFFFF; }\n.z6 { background: #212121; color: #FFFFFF; }\n.z7 { background: #00ACC1; color: #FFFFFF; }\n.z8 { background: #BDBDBD; color: #212121; }\n.sin-prevision {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    height: 100%;\n    color: #777777;\n}\n"
+          },
+          "title": "Nivel previsto hora a hora (24 h)",
+          "showTitleIcon": false,
+          "dropShadow": true,
+          "enableFullscreen": true,
+          "widgetStyle": {},
+          "titleStyle": {
+            "fontSize": "16px",
+            "fontWeight": 400,
+            "padding": "5px 10px 5px 10px"
+          },
+          "showLegend": false,
+          "actions": {}
+        },
+        "row": 0,
+        "col": 12,
+        "id": "e6196a65-eb0a-5a74-8057-c2f82f4d285a"
       }
     },
     "states": {
@@ -3113,34 +3174,40 @@
           "main": {
             "widgets": {
               "37d605ee-f56f-367f-931d-1fc7990b0c64": {
-                "sizeX": 10,
-                "sizeY": 13,
+                "sizeX": 14,
+                "sizeY": 11,
                 "row": 0,
                 "col": 0
               },
               "e6d43318-822a-4085-b639-4b0d3c48b3b1": {
-                "sizeX": 14,
-                "sizeY": 7,
+                "sizeX": 10,
+                "sizeY": 8,
                 "row": 1,
-                "col": 10
+                "col": 14
               },
               "62c8089e-b8c3-45ed-af0d-0e47b70836d6": {
                 "sizeX": 5,
-                "sizeY": 5,
-                "row": 8,
-                "col": 10
+                "sizeY": 6,
+                "row": 11,
+                "col": 0
               },
               "d96e9644-d382-4e0f-8f3c-8a3b65ba7eba": {
-                "sizeX": 14,
+                "sizeX": 10,
                 "sizeY": 1,
                 "row": 0,
-                "col": 10
+                "col": 14
               },
               "67613267-82ae-4b2f-9857-f94c2957c163": {
                 "sizeX": 9,
-                "sizeY": 5,
-                "row": 8,
-                "col": 15
+                "sizeY": 6,
+                "row": 11,
+                "col": 5
+              },
+              "e6196a65-eb0a-5a74-8057-c2f82f4d285a": {
+                "sizeX": 10,
+                "sizeY": 8,
+                "row": 9,
+                "col": 14
               }
             },
             "gridSettings": {

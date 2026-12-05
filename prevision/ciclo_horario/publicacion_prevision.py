@@ -18,6 +18,7 @@ hora de las 24):
      "diferencia": 1.0, "prevision_menos_fiable": false,
      "posible_fallo_estacion": false, "peor_nivel_previsto": 2,
      "peor_nivel_previsto_texto": "Naranja 17:00",
+     "niveles_previstos_24h": "AANNNAAVVVVVVVVVVVVVVVVA",
      "horas": [{"hora": "2026-07-08T15:00:00Z", "ts": 1783522800000,
                 "horizonte": 1, "wbgt_formula": 27.4, "correccion": 1.0,
                 "wbgt_previsto": 28.4, "densidad_prevista": 0.0,
@@ -59,6 +60,12 @@ MILISEGUNDOS_POR_SEGUNDO: int = 1000
 # Formato de la hora del peor nivel previsto, en hora de Madrid, p. ej.,
 # «17:00». Es la que enseña el panel del director.
 FORMATO_HORA_PEOR_NIVEL: str = "%H:%M"
+
+# Letra de cada nivel en «niveles_previstos_24h»: la inicial de su nombre
+# (V verde, A amarillo, N naranja, R rojo). Se usan letras y no cifras
+# porque ThingsBoard guarda un texto de solo cifras como número y perdería
+# los ceros del principio.
+LETRAS_NIVELES: str = "VANR"
 
 
 # =============================================================================
@@ -136,8 +143,14 @@ def peor_hora(prevision: PrevisionZona) -> HoraPrevista | None:
 def crear_mensaje(prevision: PrevisionZona) -> tuple[str, str]:
     """Crea el mensaje MQTT de la previsión de una zona.
 
-    Además de las 24 horas, lleva el peor nivel previsto y su hora, para
-    que el panel del director lo enseñe sin tener que buscarlo.
+    Además de las 24 horas, lleva dos resúmenes para el panel del
+    director:
+
+    - El peor nivel previsto y su hora, p. ej., «Naranja 17:00».
+    - El nivel de cada una de las 24 horas, en orden y con una letra por
+      hora (niveles_previstos_24h), p. ej., «AANNNAAVVV…». ThingsBoard lo
+      guarda en una sola clave, con la hora del cálculo, y el panel pinta
+      una casilla por hora.
 
     Returns:
         El tema y el texto JSON del mensaje.
@@ -173,6 +186,9 @@ def crear_mensaje(prevision: PrevisionZona) -> tuple[str, str]:
             f"{nombre_nivel(peor.nivel_codigo)} "
             f"{hora_local.strftime(FORMATO_HORA_PEOR_NIVEL)}"
         )
+    contenido["niveles_previstos_24h"] = "".join(
+        LETRAS_NIVELES[hora.nivel_codigo] for hora in prevision.horas
+    )
     tema = TEMA_PREVISION.format(zona=prevision.codigo_zona)
     return tema, json.dumps(contenido, ensure_ascii=False)
 
