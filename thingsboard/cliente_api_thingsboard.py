@@ -11,6 +11,8 @@ configuración, con la clave de API del administrador del tenant. Contiene:
 - El borrado de telemetría.
 - La lectura y el guardado de los campos calculados.
 - La lectura y el guardado de las reglas de alarma (versión 3).
+- Los roles, grupos y usuarios del festival (versión 3).
+- Los destinatarios, plantillas y reglas de los avisos (versión 3).
 
 Cada operación es una petición HTTP a la API. Por ejemplo, buscar el
 dispositivo Z1-TG es pedir GET /api/tenant/device?deviceName=Z1-TG.
@@ -24,6 +26,7 @@ Máster Universitario en Industria 4.0, UNIR, 2026
 import logging
 import os
 from pathlib import Path
+from urllib.parse import quote
 
 import requests
 from dotenv import load_dotenv
@@ -306,3 +309,141 @@ class ClienteThingsBoard:
         Si la regla lleva «id», se actualiza esa; si no, se crea una nueva.
         """
         return self._pedir("POST", "/alarm/rule", json=regla)
+
+    # --- Usuario conectado y paneles -----------------------------------------
+
+    def usuario_conectado(self) -> dict:
+        """Devuelve el usuario de la clave de API, con su tenant."""
+        return self._pedir("GET", "/auth/user")
+
+    def buscar_panel(self, titulo: str) -> dict | None:
+        """Busca un panel por su título exacto.
+
+        Returns:
+            Su identificador, p. ej., {"entityType": "DASHBOARD", "id": "…"},
+            o None si no existe.
+        """
+        paneles = self._pedir(
+            "GET",
+            "/tenant/dashboards",
+            params={"pageSize": 100, "page": 0, "textSearch": titulo},
+        )["data"]
+        for panel in paneles:
+            if panel["title"] == titulo:
+                return panel["id"]
+        return None
+
+    # --- Roles, grupos y usuarios --------------------------------------------
+
+    def buscar_rol(self, nombre: str) -> dict | None:
+        """Busca un rol genérico por su nombre; None si no existe."""
+        roles = self._pedir(
+            "GET",
+            "/roles",
+            params={
+                "pageSize": 100, "page": 0, "type": "GENERIC",
+                "textSearch": nombre,
+            },
+        )["data"]
+        return next((rol for rol in roles if rol["name"] == nombre), None)
+
+    def guardar_rol(self, rol: dict) -> dict:
+        """Crea o actualiza un rol y lo devuelve guardado."""
+        return self._pedir("POST", "/role", json=rol)
+
+    def buscar_grupo_usuarios(
+        self, id_tenant: str, nombre: str,
+    ) -> dict | None:
+        """Busca un grupo de usuarios del tenant; None si no existe."""
+        return self._buscar(
+            f"/entityGroup/TENANT/{id_tenant}/USER/{quote(nombre, safe='')}",
+            {},
+        )
+
+    def crear_grupo_usuarios(self, nombre: str, descripcion: str) -> dict:
+        """Crea un grupo de usuarios del tenant y lo devuelve."""
+        return self._pedir(
+            "POST",
+            "/entityGroup",
+            json={
+                "name": nombre,
+                "type": "USER",
+                "additionalInfo": {"description": descripcion},
+            },
+        )
+
+    def permisos_grupo(self, id_grupo: str) -> list[dict]:
+        """Devuelve los roles que tiene un grupo de usuarios."""
+        return self._pedir("GET", f"/userGroup/{id_grupo}/groupPermissions")
+
+    def dar_rol_a_grupo(self, id_grupo: dict, id_rol: dict) -> dict:
+        """Da un rol genérico a un grupo de usuarios."""
+        return self._pedir(
+            "POST",
+            "/groupPermission",
+            json={"userGroupId": id_grupo, "roleId": id_rol},
+        )
+
+    def buscar_usuario(self, correo: str) -> dict | None:
+        """Busca un usuario por su correo y lo devuelve completo."""
+        usuarios = self._pedir(
+            "GET",
+            "/users/info",
+            params={"pageSize": 100, "page": 0, "textSearch": correo},
+        )["data"]
+        for usuario in usuarios:
+            if usuario["email"].lower() == correo.lower():
+                return self._pedir("GET", f"/user/{usuario['id']['id']}")
+        return None
+
+    def guardar_usuario(self, usuario: dict, id_grupo: str) -> dict:
+        """Crea o actualiza un usuario dentro de un grupo.
+
+        No manda el correo de activación: la contraseña se pone con el
+        enlace de activar_usuario.
+        """
+        return self._pedir(
+            "POST",
+            "/user",
+            params={"sendActivationMail": "false", "entityGroupId": id_grupo},
+            json=usuario,
+        )
+
+    def enlace_activacion(self, id_usuario: str) -> str | None:
+        """Devuelve el enlace para que el usuario ponga su contraseña.
+
+        Returns:
+            El enlace, o None si el usuario ya está activado.
+        """
+        try:
+            respuesta = self._sesion.get(
+                f"{self._url}/api/user/{id_usuario}/activationLink",
+                timeout=TIEMPO_MAXIMO_ESPERA_S,
+            )
+            respuesta.raise_for_status()
+        except requests.HTTPError:
+            return None
+        return respuesta.text
+
+    # --- Avisos --------------------------------------------------------------
+
+    def elementos_avisos(self, tipo: str) -> list[dict]:
+        """Devuelve los destinatarios, plantillas o reglas de los avisos.
+
+        Args:
+            tipo: «targets», «templates» o «rules».
+        """
+        return self._pedir(
+            "GET",
+            f"/notification/{tipo}",
+            params={"pageSize": 100, "page": 0},
+        )["data"]
+
+    def guardar_elemento_avisos(self, tipo: str, elemento: dict) -> dict:
+        """Crea o actualiza un destinatario, plantilla o regla de avisos.
+
+        Args:
+            tipo: «target», «template» o «rule».
+            elemento: lo que se guarda; con «id» se actualiza.
+        """
+        return self._pedir("POST", f"/notification/{tipo}", json=elemento)

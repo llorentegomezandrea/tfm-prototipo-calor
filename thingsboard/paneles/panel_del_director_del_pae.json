@@ -1,6 +1,6 @@
 {
   "title": "Panel del director del PAE",
-  "name": "Panel del director del PAE",
+  "name": "Panel del director del PAE v3.0",
   "image": null,
   "mobileHide": false,
   "mobileOrder": null,
@@ -3164,6 +3164,140 @@
         "row": 0,
         "col": 12,
         "id": "e6196a65-eb0a-5a74-8057-c2f82f4d285a"
+      },
+      "b5465cbf-209e-5e71-8d35-62ecdd12d4a2": {
+        "typeFullFqn": "system.alarm_widgets.alarms_table",
+        "type": "alarm",
+        "sizeX": 7,
+        "sizeY": 11,
+        "row": 0,
+        "col": 7,
+        "id": "b5465cbf-209e-5e71-8d35-62ecdd12d4a2",
+        "config": {
+          "timewindow": {
+            "selectedTab": 0,
+            "realtime": {
+              "realtimeType": 0,
+              "timewindowMs": 2592000000
+            }
+          },
+          "showTitle": true,
+          "backgroundColor": "rgb(255, 255, 255)",
+          "color": "rgba(0, 0, 0, 0.87)",
+          "padding": "4px",
+          "settings": {
+            "enableSelection": false,
+            "enableSearch": false,
+            "displayDetails": true,
+            "allowAcknowledgment": true,
+            "allowClear": false,
+            "allowAssign": false,
+            "displayActivity": true,
+            "displayPagination": true,
+            "defaultPageSize": 10,
+            "defaultSortOrder": "-type",
+            "enableSelectColumnDisplay": false,
+            "enableStickyAction": false,
+            "enableFilter": false,
+            "entitiesTitle": null,
+            "alarmsTitle": "Alarmas activas"
+          },
+          "title": "Alarmas activas",
+          "dropShadow": true,
+          "enableFullscreen": true,
+          "titleStyle": {
+            "fontSize": "16px",
+            "fontWeight": 400,
+            "padding": "5px 10px 5px 10px"
+          },
+          "useDashboardTimewindow": false,
+          "showLegend": false,
+          "alarmSource": {
+            "type": "entity",
+            "name": "alarms",
+            "entityAliasId": "a64bdd18-ca61-e8cc-c340-e3a3557f6130",
+            "filterId": null,
+            "dataKeys": [
+              {
+                "name": "originator",
+                "type": "alarm",
+                "label": "Zona",
+                "color": "#4caf50",
+                "settings": {
+                  "useCellStyleFunction": false,
+                  "cellStyleFunction": "",
+                  "useCellContentFunction": true,
+                  "cellContentFunction": "// Código de la zona en un recuadro con el color de su línea en los\n// gráficos, para encontrarla de un vistazo. Los colores no se parecen a\n// los de los niveles (verde, amarillo, naranja y rojo) y alternan tonos\n// oscuros y claros para que se distingan. En los claros, la letra es oscura.\nvar COLORES_ZONAS = {\n    'Z1': {fondo: '#0D3B8C', texto: '#FFFFFF'},\n    'Z2': {fondo: '#64B5F6', texto: '#212121'},\n    'Z3': {fondo: '#6A1B9A', texto: '#FFFFFF'},\n    'Z4': {fondo: '#F48FB1', texto: '#212121'},\n    'Z5': {fondo: '#8D6E63', texto: '#FFFFFF'},\n    'Z6': {fondo: '#212121', texto: '#FFFFFF'},\n    'Z7': {fondo: '#00ACC1', texto: '#FFFFFF'},\n    'Z8': {fondo: '#BDBDBD', texto: '#212121'}\n};\nvar estilo = COLORES_ZONAS[value];\nif (!estilo) {\n    return value || '';\n}\nreturn '<span style=\"display: inline-block; min-width: 26px; '\n    + 'padding: 2px 8px; border-radius: 4px; font-weight: 700; '\n    + 'background: ' + estilo.fondo + '; color: ' + estilo.texto + ';\">'\n    + value + '</span>';\n",
+                  "columnWidth": "60px"
+                }
+              },
+              {
+                "name": "type",
+                "type": "alarm",
+                "label": "Nivel",
+                "color": "#f44336",
+                "settings": {
+                  "useCellStyleFunction": false,
+                  "cellStyleFunction": "",
+                  "useCellContentFunction": true,
+                  "cellContentFunction": "// Nivel de la alarma como una etiqueta de color suave (una «píldora»),\n// igual que el nivel de la tabla de zonas. El nombre de la alarma\n// («Nivel naranja o superior») se acorta al color («Naranja»).\nvar NIVELES_ALARMAS = {\n    'Nivel amarillo o superior': 'Amarillo',\n    'Nivel naranja o superior': 'Naranja',\n    'Nivel rojo': 'Rojo'\n};\nvar ESTILOS_NIVELES = {\n    'Amarillo': {fondo: '#FFF6CC', texto: '#8A6D00'},\n    'Naranja': {fondo: '#FFE8D6', texto: '#B4530A'},\n    'Rojo': {fondo: '#FDE0E0', texto: '#B71C1C'}\n};\nvar nivel = NIVELES_ALARMAS[value];\nvar estilo = ESTILOS_NIVELES[nivel];\nif (!estilo) {\n    return value || '';\n}\nreturn '<span style=\"display: inline-block; padding: 2px 12px; '\n    + 'border-radius: 12px; font-weight: 600; '\n    + 'background: ' + estilo.fondo + '; color: ' + estilo.texto + ';\">'\n    + nivel + '</span>';\n"
+                }
+              },
+              {
+                "name": "startTime",
+                "type": "alarm",
+                "label": "Desde",
+                "color": "#2196f3",
+                "settings": {
+                  "useCellStyleFunction": false,
+                  "cellStyleFunction": "",
+                  "useCellContentFunction": true,
+                  "cellContentFunction": "// Hora del dato que hizo saltar la alarma (hora simulada), corta y en hora\n// de Madrid: «08/07 10:02».\nvar ms = typeof value === 'number' ? value : Date.parse(value);\nif (isNaN(ms)) {\n    return value || '';\n}\nvar partes = {};\nnew Intl.DateTimeFormat('es-ES', {\n    timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false\n}).formatToParts(new Date(ms)).forEach(function (parte) {\n    partes[parte.type] = parte.value;\n});\nreturn partes.day + '/' + partes.month + ' ' + partes.hour + ':'\n    + partes.minute;\n"
+                }
+              },
+              {
+                "name": "status",
+                "type": "alarm",
+                "label": "Estado",
+                "color": "#607d8b",
+                "settings": {
+                  "useCellStyleFunction": false,
+                  "cellStyleFunction": "",
+                  "useCellContentFunction": true,
+                  "cellContentFunction": "// Estado corto: si alguien ha reconocido ya la alarma o no. La tabla solo\n// muestra alarmas encendidas, así que no hace falta decir «activa».\nvar reconocida = alarm && alarm.acknowledged !== undefined\n    ? alarm.acknowledged\n    : String(value).indexOf('UNACK') === -1;\nreturn reconocida ? 'Reconocida' : 'Sin reconocer';\n"
+                }
+              }
+            ]
+          },
+          "alarmSearchStatus": "ACTIVE",
+          "alarmsPollingInterval": 5,
+          "showTitleIcon": true,
+          "titleIcon": "notifications_active",
+          "iconColor": "#1F4E79",
+          "iconSize": "24px",
+          "titleTooltip": "",
+          "widgetStyle": {},
+          "displayTimewindow": false,
+          "actions": {},
+          "alarmStatusList": [
+            "ACTIVE"
+          ],
+          "alarmSeverityList": [],
+          "alarmTypeList": [],
+          "searchPropagatedAlarms": false,
+          "configMode": "basic",
+          "alarmFilterConfig": {
+            "statusList": [
+              "ACTIVE"
+            ],
+            "severityList": [],
+            "typeList": [],
+            "searchPropagatedAlarms": false,
+            "assignedToCurrentUser": false
+          },
+          "datasources": [],
+          "widgetCss": "/* Cabecera: fondo gris claro, texto en negrita y centrado */\n.mat-mdc-header-row {\n    background: #F2F4F7;\n}\n.mat-mdc-header-cell {\n    font-weight: 600;\n    color: #333333;\n    justify-content: center;\n    text-align: center;\n}\n\n/* Celdas: datos centrados */\n.mat-mdc-cell {\n    justify-content: center;\n    text-align: center;\n}\n\n/* Filas alternas con un gris muy suave, para seguir cada fila */\n.mat-mdc-row:nth-child(even) {\n    background: #FAFBFC;\n}\n\n/* Filas más compactas y nombres en una sola línea, para pantallas pequeñas */\n.mat-mdc-row {\n    height: 40px;\n}\n.mat-mdc-cell {\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}"
+        }
       }
     },
     "states": {
@@ -3174,7 +3308,7 @@
           "main": {
             "widgets": {
               "37d605ee-f56f-367f-931d-1fc7990b0c64": {
-                "sizeX": 14,
+                "sizeX": 7,
                 "sizeY": 11,
                 "row": 0,
                 "col": 0
@@ -3208,6 +3342,12 @@
                 "sizeY": 8,
                 "row": 9,
                 "col": 14
+              },
+              "b5465cbf-209e-5e71-8d35-62ecdd12d4a2": {
+                "sizeX": 7,
+                "sizeY": 11,
+                "row": 0,
+                "col": 7
               }
             },
             "gridSettings": {

@@ -12,7 +12,9 @@
 // - Cámaras, con el formato propio del diseño.
 //   Tema: camaras/<nombre de la cámara>/recuento
 // - Previsión de cada zona, del programa de previsión (versión 2). Se guarda
-//   en el activo de la zona, no en un dispositivo.
+//   en el activo de la zona, no en un dispositivo. Desde la versión 3, el
+//   aviso «previsión menos fiable» se guarda también en el activo
+//   «Recinto», para que su alarma salte una vez y no una por zona.
 //   Tema: prevision/zonas/<zona>
 //
 // Escrito en TBEL, el lenguaje de los conversores de ThingsBoard.
@@ -85,11 +87,23 @@ if (partesTema[0] == "prevision") {
             }
         });
     }
-    return {
+    var previsionZona = {
         assetName: datos.zona,
         assetType: "Zona",
         telemetry: lista
     };
+    // Versión 3: el aviso es igual en las ocho zonas, porque se calcula con
+    // todas. Cada mensaje lo vuelve a escribir en el recinto con la misma
+    // hora, así que queda un solo valor por hora.
+    var previsionRecinto = {
+        assetName: "Recinto",
+        assetType: "Recinto",
+        telemetry: {
+            ts: datos.ts_calculo,
+            values: {prevision_menos_fiable: datos.prevision_menos_fiable}
+        }
+    };
+    return [previsionZona, previsionRecinto];
 }
 
 // --- Mensajes de las estaciones ----------------------------------------------

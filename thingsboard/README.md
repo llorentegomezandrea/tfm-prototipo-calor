@@ -31,6 +31,7 @@ Lo que devuelve para cada mensaje:
 | `Zn-ATM` | Equipo meteorológico | `temperatura_aire`, `humedad_relativa`, `velocidad_viento`, `radiacion_solar`, `tension_bateria` |
 | `Zn-CAMk` | Cámara | `personas` |
 | Activo `Zn` (versión 2) | Zona | Ver la tabla siguiente |
+| Activo `Recinto` (versión 3) | Recinto | `prevision_menos_fiable`, con la hora del cálculo |
 
 La previsión de cada zona (tema `prevision/zonas/Zn`, del programa de previsión)
 se guarda en el activo de la zona, que ya existe (`assetName` y `assetType` en
@@ -44,6 +45,11 @@ lugar de `deviceName` y `deviceType`):
 Cada hora se vuelven a escribir las 24 horas siguientes, así que en cada hora
 pasada queda lo que se previó una hora antes, y por delante, la última
 previsión.
+
+Desde la versión 3, cada mensaje de la previsión devuelve dos resultados:
+el de la zona y el del activo `Recinto`, con `prevision_menos_fiable`. Ese
+aviso es igual en las ocho zonas, porque se calcula con todas, así que en el
+recinto queda un solo valor por hora y su alarma salta una sola vez.
 
 Todos llevan el atributo `zona` (de `Z1` a `Z8`), y los equipos de las
 estaciones, también `devEui`. La telemetría se guarda con la hora del mensaje
@@ -271,6 +277,7 @@ atributos (`python -m thingsboard.configuracion_zonas`).
 | Nivel previsto hora a hora (24 h) (Markdown/HTML card, versión 2) | Una fila por zona y una casilla por cada una de las 24 horas siguientes, del color del nivel previsto, con la hora del cálculo arriba. Una línea marca el cambio de día. Al pasar el ratón por una casilla se ven la zona, la hora y el nivel. Lee `niveles_previstos_24h`, una letra por hora (V, A, N, R) |
 | WBGT medido y previsto (Line chart) | Una línea continua por zona, de su color, con el WBGT medio de la última hora y, desde la versión 2, una discontinua gris oscuro por zona con `wbgt_previsto` (lo previsto una hora antes y, por delante, las 24 horas siguientes). Eje de 15 a 35 °C y umbrales de la Tabla 3 (25, 28 y 31 °C). Es el nivel que tendría cada zona solo por calor. Las previstas van en gris oscuro porque las de las 8 zonas coinciden casi del todo, y del color de cada zona solo se vería la de la última (Z8, gris claro); en la leyenda salen una sola vez, como «Previsto (discontinua)» |
 | Densidad máxima por zona (Line chart) | Una línea por zona con `densidad_maxima` y el umbral de 3 p/m², para ver cuándo la densidad sube un nivel |
+| Alarmas activas (Alarms table, versión 3) | Las alarmas encendidas de las ocho zonas, con columnas cortas para que quepa junto al plano: zona (con su color), nivel («Amarillo», «Naranja» o «Rojo», como etiqueta de color), desde cuándo («08/07 10:02», hora del dato) y estado («Sin reconocer» o «Reconocida»). Las rojas van arriba. El director puede reconocer cada alarma y escribir un comentario; no puede apagarlas a mano, porque se apagan solas con la histéresis |
 
 Distribución (24 columnas): a la izquierda, el plano (14 columnas, la parte
 más grande del panel) y, debajo, el gráfico del WBGT (5 columnas) y el de la
@@ -310,6 +317,70 @@ Detalles de la configuración:
 - Periodo del panel: fijo, del 8 de julio de 2026 a las 00:00 al 12 de
   julio a las 03:00, el del festival simulado. Con el periodo por defecto
   (la última hora real) el gráfico saldría vacío.
+
+En la versión 3, el plano se estrecha a 7 columnas (solo usaba la parte
+izquierda) y la tabla «Alarmas activas» ocupa el hueco que deja, a su
+derecha (columna 7, 7 × 11). Así el panel entero cabe en una pantalla.
+Para importarlo en ThingsBoard sin perder la copia
+de la versión 2, se importa con el título «Panel del director del PAE
+v3.0», que es el panel de inicio de los usuarios del festival.
+
+## Usuarios del festival
+
+Versión 3. El programa `configuracion_usuarios.py` crea dos usuarios, cada
+uno en su grupo:
+
+| Usuario | Grupo | Recibe avisos de |
+|---|---|---|
+| Director del PAE | Director del PAE | Las alarmas del nivel y «Previsión menos fiable» |
+| Técnico de mantenimiento | Técnicos de mantenimiento | «Posible fallo de estación» (parte 3) |
+
+```bash
+python -m thingsboard.configuracion_usuarios
+```
+
+- Los dos grupos tienen el rol «Usuario del festival»: pueden leer todo
+  (paneles, zonas y datos) y gestionar las alarmas (reconocerlas y
+  comentarlas), pero no cambiar la configuración.
+- Al entrar ven el «Panel del director del PAE v3.0», con ThingsBoard en
+  español.
+- Los correos se leen del `.env` (`CORREO_DIRECTOR` y `CORREO_TECNICO`),
+  para no publicar direcciones en el repositorio. Sirven alias del mismo
+  correo, p. ej., `nombre+director@gmail.com`.
+- El programa no pone contraseñas. Muestra un enlace para cada usuario; al
+  abrirlo, el usuario pone la suya.
+
+**Por qué usuarios propios.** El administrador lo ve y lo puede cambiar
+todo. Con un usuario propio, el director ve sus avisos, no los del
+técnico, y cuando reconoce una alarma queda su nombre (apartado 4.2.5).
+
+## Avisos
+
+Versión 3. El programa `configuracion_avisos.py` prepara los avisos que
+llegan a la campana de ThingsBoard (Notification center):
+
+| Regla de aviso | Alarmas | Destinatario |
+|---|---|---|
+| Nivel de alerta al director | Nivel amarillo o superior, Nivel naranja o superior y Nivel rojo | Director del PAE |
+| Previsión menos fiable al director | Previsión menos fiable (activo «Recinto») | Director del PAE |
+
+```bash
+python -m thingsboard.configuracion_avisos
+```
+
+- Avisan solo cuando la alarma salta, no cuando se apaga.
+- El texto está en español, p. ej., «Z3: Nivel naranja o superior. La zona
+  Z3 ha subido de nivel (Nivel naranja o superior). Mira su WBGT y su
+  previsión en el panel.»
+- El programa desactiva (no borra) la regla de aviso que trae ThingsBoard
+  por defecto para las alarmas. Avisa de todas las alarmas a los usuarios
+  con autoridad de tenant, y en ThingsBoard 4.4 el director y el técnico la
+  tienen, así que les llegarían avisos repetidos y en inglés.
+
+**«Previsión menos fiable».** El conversor guarda
+`prevision_menos_fiable` también en el activo «Recinto», que crea
+`configuracion_alarmas.py`. La regla de alarma de ese activo salta cuando
+vale `true` y se apaga con `false`. Así salta una vez y no una por zona.
 
 ## Panel de análisis del festival
 

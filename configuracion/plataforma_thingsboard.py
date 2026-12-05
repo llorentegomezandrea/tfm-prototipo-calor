@@ -34,6 +34,15 @@ DESCRIPCION_PERFIL_ZONA: str = (
     "Zona del recinto con su estación WBGT y sus cámaras"
 )
 
+# Perfil y activo del recinto entero (versión 3). Guarda lo que es igual
+# para todas las zonas, como el aviso «previsión menos fiable», para que su
+# alarma y su aviso al director salgan una sola vez y no una por zona.
+PERFIL_RECINTO: str = "Recinto"
+ACTIVO_RECINTO: str = "Recinto"
+DESCRIPCION_PERFIL_RECINTO: str = (
+    "Recinto entero del festival. Guarda los datos comunes a todas las zonas."
+)
+
 # Relación entre cada zona y sus dispositivos: la zona «contiene» el
 # dispositivo. Es el tipo de relación habitual en ThingsBoard.
 TIPO_RELACION: str = "Contains"
@@ -97,3 +106,8 @@ CLAVES_INICIALES_ZONAS: tuple[str, ...] = ("densidad_maxima",)
 # sube a GitHub, porque contiene la clave de acceso.
 VARIABLE_URL: str = "THINGSBOARD_URL"
 VARIABLE_CLAVE_API: str = "THINGSBOARD_API_KEY"
+
+# Correos de los usuarios del director y del técnico (versión 3). Van en el
+# .env para no publicar direcciones personales en el repositorio.
+VARIABLE_CORREO_DIRECTOR: str = "CORREO_DIRECTOR"
+VARIABLE_CORREO_TECNICO: str = "CORREO_TECNICO"

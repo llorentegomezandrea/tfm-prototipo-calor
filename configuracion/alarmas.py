@@ -6,6 +6,7 @@ Contiene:
 - El margen para apagar las alarmas (la histéresis).
 - Las tres reglas de alarma de cada zona, una por cada umbral del nivel.
 - Las claves de ThingsBoard que usan las reglas.
+- La alarma «Previsión menos fiable» del recinto.
 
 Cada zona tiene tres alarmas, una por cada nivel que hay que vigilar:
 
@@ -89,6 +90,22 @@ VALOR_POR_DEFECTO: str = "0"
 # Texto de los detalles de la alarma. ThingsBoard cambia ${clave} por el
 # último valor de esa clave.
 DETALLES_ALARMA: str = (
-    "WBGT medio de la última hora ${" + CLAVE_WBGT_MEDIA_HORA + "} °C, "
-    "nivel ${" + CLAVE_NIVEL + "} (0 verde, 1 amarillo, 2 naranja, 3 rojo)"
+    "WBGT medio de la última hora: ${" + CLAVE_WBGT_MEDIA_HORA + "} °C"
+)
+
+
+# =============================================================================
+# Previsión menos fiable
+# =============================================================================
+
+# Alarma del activo «Recinto». Salta cuando el programa de previsión avisa
+# de que lo medido se aleja de lo previsto en las ocho zonas a la vez, y se
+# apaga cuando deja de avisar. Va en el recinto, y no en cada zona, para que
+# el director reciba un solo aviso y no ocho iguales.
+NOMBRE_ALARMA_PREVISION: str = "Previsión menos fiable"
+GRAVEDAD_ALARMA_PREVISION: str = "MINOR"
+CLAVE_PREVISION_MENOS_FIABLE: str = "prevision_menos_fiable"
+VALOR_POR_DEFECTO_PREVISION: str = "false"
+DETALLES_ALARMA_PREVISION: str = (
+    "Lo medido se aleja más de 2 °C de lo previsto en las ocho zonas"
 )
