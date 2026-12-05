@@ -29,6 +29,12 @@ El programa limpia las capas de abajo arriba:
    queda alguno, repite desde la capa más baja que lo tenga, como mucho
    tres veces.
 
+Si después de eso aún quedan datos, espera un minuto y hace otra ronda
+completa, desde el paso 1, como mucho tres rondas. En las pruebas, la
+primera ronda después de una simulación completa dejaba a menudo datos con
+la hora actual en las zonas y la segunda salía limpia, igual que al lanzar
+el programa dos veces seguidas.
+
 Tres detalles importan:
 
 - Primero el valor inicial y después el borrado. Si una clave se queda sin
@@ -101,6 +107,15 @@ ESPERA_PROCESADO_S: int = 20
 
 # Veces que se repite la limpieza si quedan datos posteriores.
 INTENTOS_MAXIMOS: int = 3
+
+# Rondas completas (pasos 1 a 6) como máximo. En las pruebas, la primera
+# ronda tras una simulación deja a menudo datos con la hora actual en las
+# zonas, y la segunda sale limpia.
+RONDAS_MAXIMAS: int = 3
+
+# Segundos que se espera antes de empezar otra ronda, para que ThingsBoard
+# termine lo que tenga pendiente de la anterior.
+ESPERA_ENTRE_RONDAS_S: int = 60
 
 # Tipo de los campos calculados que agrupan los datos de los dispositivos de
 # cada zona.
@@ -391,6 +406,110 @@ def confirmar_borrado() -> bool:
     return respuesta.strip() == PALABRA_CONFIRMACION
 
 
+def limpiar_una_ronda(
+    cliente: ClienteThingsBoard,
+    zonas: dict[str, dict],
+    dispositivos: dict[str, tuple[dict, tuple[str, ...]]],
+    hora_inicial: datetime,
+) -> dict[str, dict[str, int]]:
+    """Hace los pasos 1 a 6 una vez.
+
+    Returns:
+        Las entidades que aún tienen datos posteriores a la hora inicial,
+        con la hora de cada clave. Vacío si todo ha quedado limpio.
+    """
+    hora_inicial_ms = int(hora_inicial.timestamp() * MILISEGUNDOS_POR_SEGUNDO)
+    entidades = dict(zonas)
+    entidades.update(
+        {nombre: datos[0] for nombre, datos in dispositivos.items()}
+    )
+
+    for id_dispositivo, claves in dispositivos.values():
+        guardar_valores_iniciales(
+            cliente, id_dispositivo, claves, hora_inicial_ms,
+        )
+    for id_zona in zonas.values():
+        guardar_valores_iniciales(
+            cliente, id_zona, CLAVES_INICIALES_ZONAS, hora_inicial_ms,
+        )
+    registro.info(
+        "Paso 1: valores iniciales guardados con la hora %s",
+        hora_inicial.strftime("%d/%m/%Y %H:%M"),
+    )
+
+    dispositivos_ids = {
+        nombre: datos[0] for nombre, datos in dispositivos.items()
+    }
+    problemas: dict[str, dict[str, int]] = {}
+    # Capa desde la que hay que limpiar: 0 = todo, 2 = solo las zonas.
+    desde_capa = 0
+    for intento in range(1, INTENTOS_MAXIMOS + 1):
+        if desde_capa == 0:
+            for nombre, id_entidad in entidades.items():
+                borrar_datos_posteriores(
+                    cliente, nombre, id_entidad, hora_inicial_ms,
+                )
+            registro.info(
+                "Paso 2 (intento %d): datos posteriores borrados en %d "
+                "dispositivos y %d zonas", intento, len(dispositivos),
+                len(zonas),
+            )
+            esperar()
+
+            reiniciar_campos_calculados(cliente, GRUPO_CAMARAS)
+            esperar()
+            n = borrar_lo_que_quede(
+                cliente, dispositivos_ids, hora_inicial_ms,
+            )
+            registro.info(
+                "Paso 3 (intento %d): capa de las cámaras reiniciada; "
+                "borrado lo que quedaba en %d dispositivos", intento, n,
+            )
+            esperar()
+
+            reiniciar_campos_calculados(cliente, GRUPO_ZONAS)
+            esperar()
+
+        n = borrar_lo_que_quede(cliente, zonas, hora_inicial_ms)
+        registro.info(
+            "Paso 4 (intento %d): capa de las zonas limpia; borrado lo "
+            "que quedaba en %d zonas", intento, n,
+        )
+        esperar()
+
+        reiniciar_campos_calculados(cliente, GRUPO_NIVEL)
+        registro.info(
+            "Paso 5 (intento %d): campo del nivel reiniciado. Espera de "
+            "%d s", intento, ESPERA_PROCESADO_S,
+        )
+        esperar()
+
+        problemas = {
+            nombre: claves
+            for nombre, id_entidad in entidades.items()
+            if (claves := datos_posteriores(cliente, id_entidad,
+                                            hora_inicial_ms))
+        }
+        if not problemas:
+            break
+        desde_capa = 2 if set(problemas) <= set(zonas) else 0
+        siguiente = (
+            "se repite desde las zonas" if desde_capa == 2
+            else "se repite desde el paso 2"
+        ) if intento < INTENTOS_MAXIMOS else "fin de la ronda"
+        registro.info(
+            "Paso 6 (intento %d): quedan datos posteriores en %d "
+            "entidades; %s", intento, len(problemas), siguiente,
+        )
+        for nombre, claves in problemas.items():
+            registro.debug(
+                "%s: %s", nombre,
+                ", ".join(f"{clave} ({hora_legible(hora)})"
+                          for clave, hora in claves.items()),
+            )
+    return problemas
+
+
 def main() -> None:
     """Borra los datos simulados y deja ThingsBoard listo para simular."""
     argumentos = leer_argumentos()
@@ -399,7 +518,6 @@ def main() -> None:
         argumentos.inicio, FORMATO_FECHA_HORA,
     ).replace(tzinfo=ZoneInfo(ZONA_HORARIA))
     hora_inicial = inicio - ANTELACION_VALORES_INICIALES
-    hora_inicial_ms = int(hora_inicial.timestamp() * MILISEGUNDOS_POR_SEGUNDO)
 
     if not argumentos.sin_confirmacion and not confirmar_borrado():
         registro.info("Borrado cancelado. No se ha cambiado nada.")
@@ -409,91 +527,23 @@ def main() -> None:
         cliente = ClienteThingsBoard()
         registro.info("Conectado como %s", cliente.comprobar_acceso())
         zonas, dispositivos = buscar_entidades(cliente)
-        entidades = dict(zonas)
-        entidades.update(
-            {nombre: datos[0] for nombre, datos in dispositivos.items()}
-        )
-
-        for id_dispositivo, claves in dispositivos.values():
-            guardar_valores_iniciales(
-                cliente, id_dispositivo, claves, hora_inicial_ms,
-            )
-        for id_zona in zonas.values():
-            guardar_valores_iniciales(
-                cliente, id_zona, CLAVES_INICIALES_ZONAS, hora_inicial_ms,
-            )
-        registro.info(
-            "Paso 1: valores iniciales guardados con la hora %s",
-            hora_inicial.strftime("%d/%m/%Y %H:%M"),
-        )
-
-        dispositivos_ids = {
-            nombre: datos[0] for nombre, datos in dispositivos.items()
-        }
         problemas: dict[str, dict[str, int]] = {}
-        # Capa desde la que hay que limpiar: 0 = todo, 2 = solo las zonas.
-        desde_capa = 0
-        for intento in range(1, INTENTOS_MAXIMOS + 1):
-            if desde_capa == 0:
-                for nombre, id_entidad in entidades.items():
-                    borrar_datos_posteriores(
-                        cliente, nombre, id_entidad, hora_inicial_ms,
-                    )
+        for ronda in range(1, RONDAS_MAXIMAS + 1):
+            if ronda > 1:
                 registro.info(
-                    "Paso 2 (intento %d): datos posteriores borrados en %d "
-                    "dispositivos y %d zonas", intento, len(dispositivos),
-                    len(zonas),
+                    "Ronda %d: se empieza otra vez desde el paso 1 dentro de "
+                    "%d s", ronda, ESPERA_ENTRE_RONDAS_S,
                 )
-                esperar()
-
-                reiniciar_campos_calculados(cliente, GRUPO_CAMARAS)
-                esperar()
-                n = borrar_lo_que_quede(
-                    cliente, dispositivos_ids, hora_inicial_ms,
-                )
-                registro.info(
-                    "Paso 3 (intento %d): capa de las cámaras reiniciada; "
-                    "borrado lo que quedaba en %d dispositivos", intento, n,
-                )
-                esperar()
-
-                reiniciar_campos_calculados(cliente, GRUPO_ZONAS)
-                esperar()
-
-            n = borrar_lo_que_quede(cliente, zonas, hora_inicial_ms)
-            registro.info(
-                "Paso 4 (intento %d): capa de las zonas limpia; borrado lo "
-                "que quedaba en %d zonas", intento, n,
+                esperar(ESPERA_ENTRE_RONDAS_S)
+            problemas = limpiar_una_ronda(
+                cliente, zonas, dispositivos, hora_inicial,
             )
-            esperar()
-
-            reiniciar_campos_calculados(cliente, GRUPO_NIVEL)
-            registro.info(
-                "Paso 5 (intento %d): campo del nivel reiniciado. Espera de "
-                "%d s", intento, ESPERA_PROCESADO_S,
-            )
-            esperar()
-
-            problemas = {
-                nombre: claves
-                for nombre, id_entidad in entidades.items()
-                if (claves := datos_posteriores(cliente, id_entidad,
-                                                hora_inicial_ms))
-            }
             if not problemas:
                 break
-            desde_capa = 2 if set(problemas) <= set(zonas) else 0
             registro.info(
-                "Paso 6 (intento %d): quedan datos posteriores en %d "
-                "entidades; se repite desde %s", intento, len(problemas),
-                "las zonas" if desde_capa == 2 else "el paso 2",
+                "Ronda %d: quedan datos posteriores en %d entidades",
+                ronda, len(problemas),
             )
-            for nombre, claves in problemas.items():
-                registro.debug(
-                    "%s: %s", nombre,
-                    ", ".join(f"{clave} ({hora_legible(hora)})"
-                              for clave, hora in claves.items()),
-                )
     except (RuntimeError, requests.RequestException) as error:
         registro.error("%s", error)
         raise SystemExit(CODIGO_SALIDA_ERROR) from error
