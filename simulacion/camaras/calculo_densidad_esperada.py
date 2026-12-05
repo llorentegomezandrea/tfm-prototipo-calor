@@ -6,14 +6,19 @@ cuadrado se espera que haya en cada zona en cada instante. Usa las reglas
 de configuracion/camaras.py:
 
 - Con el festival cerrado, no hay nadie.
-- En las zonas de escenario, la densidad depende de si hay concierto y de
-  quién toca. Sube durante los 20 minutos antes de empezar y baja durante
-  los 20 minutos después de terminar.
+- En las zonas de escenario, la densidad depende de si hay concierto, de
+  quién toca y de a qué hora empieza. Sube durante los 20 minutos antes de
+  empezar y baja durante los 20 minutos después de terminar.
 - En la zona de accesos hay mucha gente en la primera hora y al salir.
 - En el resto de zonas, la densidad es fija con el festival abierto.
 
-Ejemplo: el 08/07/2026 a las 22:30 toca Foo Fighters, cabeza de cartel,
-en el escenario 1, así que la zona Z1 tiene 3,5 personas/m².
+Ejemplos:
+
+- El 08/07/2026 a las 22:30 toca Foo Fighters, cabeza de cartel, en el
+  escenario 1, así que la zona Z1 tiene 3,5 personas/m².
+- El 09/07/2026 a las 22:00 toca Zara Larsson en el escenario 2, que es
+  principal, y su concierto empieza a las 21:35, dentro de la franja de más
+  público. La zona Z2 también tiene 3,5 personas/m².
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
 riesgo por estrés térmico en festivales al aire libre».
@@ -23,7 +28,7 @@ Máster Universitario en Industria 4.0, UNIR, 2026
 
 import logging
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from configuracion.camaras import (
     CABEZAS_DE_CARTEL,
@@ -35,7 +40,9 @@ from configuracion.camaras import (
     DENSIDAD_ENTRE_CONCIERTOS,
     DENSIDAD_ZONAS_SIN_ESCENARIO,
     ESCENARIOS_PRINCIPALES,
+    FIN_FRANJA_MAS_PUBLICO,
     HORA_APERTURA,
+    INICIO_FRANJA_MAS_PUBLICO,
     NUMERO_ZONA_ACCESOS,
     TIEMPO_ENTRADA_PUBLICO,
     TIEMPO_LLENADO_Y_VACIADO,
@@ -108,9 +115,37 @@ def jornada_abierta(
 # Zonas de escenario
 # =============================================================================
 
+def empieza_en_franja_mas_publico(concierto: Concierto) -> bool:
+    """Indica si el concierto empieza entre las 21:30 de su día y las
+    00:30 del día siguiente."""
+    zona_horaria = concierto.inicio.tzinfo
+    inicio_franja = datetime.combine(
+        concierto.dia, INICIO_FRANJA_MAS_PUBLICO, zona_horaria,
+    )
+    fin_franja = datetime.combine(
+        concierto.dia + timedelta(days=1), FIN_FRANJA_MAS_PUBLICO,
+        zona_horaria,
+    )
+    return inicio_franja <= concierto.inicio <= fin_franja
+
+
+def llena_su_escenario(concierto: Concierto) -> bool:
+    """Indica si el concierto llena la parte delantera de su escenario.
+
+    Lo llenan los cabezas de cartel y los conciertos de los escenarios
+    principales que empiezan en la franja de más público de la noche.
+    """
+    if concierto.artista in CABEZAS_DE_CARTEL:
+        return True
+    return (
+        concierto.escenario in ESCENARIOS_PRINCIPALES
+        and empieza_en_franja_mas_publico(concierto)
+    )
+
+
 def densidad_durante_concierto(concierto: Concierto) -> float:
     """Densidad delante del escenario mientras toca un artista."""
-    if concierto.artista in CABEZAS_DE_CARTEL:
+    if llena_su_escenario(concierto):
         return DENSIDAD_CABEZA_DE_CARTEL
     if concierto.escenario in ESCENARIOS_PRINCIPALES:
         return DENSIDAD_CONCIERTO_ESCENARIO_PRINCIPAL

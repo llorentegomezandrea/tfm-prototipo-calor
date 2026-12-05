@@ -37,6 +37,14 @@ de 2026. Las horas de inicio son las que aparecen en cada cuadro. Las horas de
 fin se han leído de la longitud de cada concierto en el cuadro, redondeadas a
 5 minutos, porque el festival no las publica escritas.
 
+El simulador calcula con este horario la densidad de público esperada en cada
+zona (`simulacion/camaras/calculo_densidad_esperada.py`, con los supuestos de
+`configuracion/camaras.py`). Llenan la parte delantera de su escenario, con
+3,5 personas/m², los cabezas de cartel (Foo Fighters, Lorde, Florence + The
+Machine, Twenty One Pilots y Nick Cave & The Bad Seeds) y los conciertos de
+los dos escenarios principales que empiezan entre las 21:30 y las 00:30, como
+Moby, Zara Larsson, Kings Of Leon o Kasabian.
+
 ## `open_meteo_montaje_mad_cool_2026.json`
 
 Igual que `open_meteo_mad_cool_2026.json`, pero de los 10 días de montaje

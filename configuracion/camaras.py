@@ -58,8 +58,17 @@ ZONA_DE_CADA_ESCENARIO: dict[int, int] = {1: 1, 2: 2, 3: 3, 4: 4, 5: 4}
 # Escenarios principales, los más grandes: Region of Madrid y Orange.
 ESCENARIOS_PRINCIPALES: tuple[int, ...] = (1, 2)
 
-# Cabezas de cartel, según la prensa (esdiario, 2025). Con ellos, la parte
-# delantera de su escenario se llena por encima de la densidad alta.
+# Conciertos que llenan la parte delantera de su escenario por encima de la
+# densidad alta. Son de dos tipos:
+# - Los cabezas de cartel, según la prensa (esdiario, 2025), a cualquier
+#   hora.
+# - Los conciertos de los escenarios principales que empiezan en la franja
+#   de más público de la noche, de las 21:30 a las 00:30 (la hora de fin
+#   es del día siguiente). Es un supuesto: la franja va desde el primer
+#   cabeza de cartel de la noche (Foo Fighters y Nick Cave, a las 22:00)
+#   hasta el último (Florence + The Machine, a las 00:30), con media hora
+#   de margen al principio. Así, conciertos como el de Zara Larsson en el
+#   escenario Orange también llenan su escenario.
 CABEZAS_DE_CARTEL: tuple[str, ...] = (
     "Foo Fighters",
     "Florence + The Machine",
@@ -67,6 +76,11 @@ CABEZAS_DE_CARTEL: tuple[str, ...] = (
     "Nick Cave & The Bad Seeds",
     "Twenty One Pilots",
 )
+
+
+# Franja de más público de la noche en los escenarios principales.
+INICIO_FRANJA_MAS_PUBLICO: time = time(21, 30)
+FIN_FRANJA_MAS_PUBLICO: time = time(0, 30)
 
 
 # =============================================================================
@@ -78,7 +92,9 @@ CABEZAS_DE_CARTEL: tuple[str, ...] = (
 DENSIDAD_ALTA: float = 3.0
 
 # Zonas de escenario. Es la densidad delante del escenario, que es donde
-# está el área de medida de la cámara principal.
+# está el área de medida de la cámara principal. La primera es la de los
+# conciertos que llenan su escenario (cabezas de cartel y franja de más
+# público).
 DENSIDAD_CABEZA_DE_CARTEL: float = 3.5
 DENSIDAD_CONCIERTO_ESCENARIO_PRINCIPAL: float = 2.0
 DENSIDAD_CONCIERTO_OTRO_ESCENARIO: float = 1.5
