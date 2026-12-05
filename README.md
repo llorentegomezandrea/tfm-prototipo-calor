@@ -83,3 +83,31 @@ Los valores del programa (corrección, hora del reentrenamiento, umbral de los
 fallos…) están en `configuracion/prevision.py`, explicados uno a uno. Todo lo
 previsto se guarda en `registros/previsiones_emitidas_<fecha>.csv`, para
 medir después el error de la previsión.
+
+### Resultados de la previsión
+
+Después de una simulación completa, este programa compara lo previsto con lo
+medido (apartado 4.3.5 del TFM). Por defecto usa el registro más reciente:
+
+```bash
+python -m prevision.analizar_resultados_prevision
+```
+
+Compara tres métodos: la previsión con la corrección de cada hora, la fórmula
+sola y la persistencia («seguirá igual que ahora»), la previsión más simple.
+Guarda en `resultados/<nombre del registro>/` las tablas en CSV (con punto y
+coma y coma decimal, para Excel) y siete gráficos en PNG, cada uno con su
+título. Cinco son generales (las ocho zonas juntas) y dos son por zona:
+
+| Gráfico | Qué enseña |
+|---|---|
+| `error_segun_antelacion.png` | Error medio según las horas de antelación, con y sin corrección |
+| `acierto_nivel_segun_antelacion.png` | Horas con el nivel por calor acertado, de los tres métodos |
+| `sesgo_por_hora_del_dia.png` | En qué horas del día la fórmula se pasa o se queda corta |
+| `error_por_dia_del_modelo.png` | Error del modelo de cada día, tras cada reentrenamiento (barras agrupadas) |
+| `matriz_confusion_niveles.png` | Matriz de confusión de los niveles a 1 h y a 24 h: aciertos, falsas alarmas y avisos que faltan |
+| `medido_y_previsto_z1.png` | WBGT medido y previsto 1 h y 24 h antes en una zona (por defecto Z1; otra con `--zona Z5`) |
+| `medido_y_previsto_por_zona.png` | Lo mismo para las ocho zonas, en gráficos pequeños con la misma escala |
+
+El nivel que se compara es solo el del calor, porque el CSV no guarda la
+densidad medida.
