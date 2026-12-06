@@ -239,7 +239,9 @@ def errores_segun_aviso(
     """
     cercanas = [p for p in previsiones if p.horizonte <= horizonte_maximo]
     return {
-        aviso: resumir([p for p in cercanas if p.menos_fiable == aviso], metodo)
+        aviso: resumir(
+            [p for p in cercanas if p.menos_fiable == aviso], metodo
+        )
         for aviso in (False, True)
     }
 

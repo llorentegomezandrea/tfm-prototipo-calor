@@ -250,7 +250,10 @@ def condicion_rango(minimo: float, maximo: float, dentro: bool) -> dict:
     """
     if dentro:
         operacion = "AND"
-        comparaciones = (("GREATER_OR_EQUAL", minimo), ("LESS_OR_EQUAL", maximo))
+        comparaciones = (
+            ("GREATER_OR_EQUAL", minimo),
+            ("LESS_OR_EQUAL", maximo),
+        )
     else:
         operacion = "OR"
         comparaciones = (("LESS", minimo), ("GREATER", maximo))

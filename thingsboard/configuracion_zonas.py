@@ -248,7 +248,9 @@ def main() -> None:
         registro.info(
             "Tiempo de inactividad de los equipos de las estaciones: %s s "
             "reales (velocidad %d)",
-            f"{INACTIVIDAD_ESTACIONES.total_seconds() / argumentos.velocidad:.0f}",
+            round(
+                INACTIVIDAD_ESTACIONES.total_seconds() / argumentos.velocidad
+            ),
             argumentos.velocidad,
         )
     except (RuntimeError, requests.RequestException) as error:

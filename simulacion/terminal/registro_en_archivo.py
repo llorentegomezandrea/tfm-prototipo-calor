@@ -18,7 +18,9 @@ Máster Universitario en Industria 4.0, UNIR, 2026
 import logging
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
+from configuracion.recinto import ZONA_HORARIA
 from simulacion.terminal.mensajes_terminal import FORMATO_MENSAJE
 
 __author__ = "Andrea Llorente Gómez"
@@ -50,7 +52,7 @@ def activar_registro_en_archivo() -> Path:
         La ruta del archivo creado.
     """
     CARPETA_REGISTROS.mkdir(exist_ok=True)
-    ruta = CARPETA_REGISTROS / datetime.now().strftime(
+    ruta = CARPETA_REGISTROS / datetime.now(ZoneInfo(ZONA_HORARIA)).strftime(
         FORMATO_NOMBRE_ARCHIVO
     )
     manejador = logging.FileHandler(ruta, encoding="utf-8")

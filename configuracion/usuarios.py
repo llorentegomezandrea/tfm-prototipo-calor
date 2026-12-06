@@ -43,7 +43,7 @@ __author__ = "Andrea Llorente Gómez"
 # salen las partes que usan.
 LEER: list[str] = ["READ"]
 LEER_DATOS: list[str] = ["READ", "READ_ATTRIBUTES", "READ_TELEMETRY"]
-TODO: list[str] = ["ALL"]
+TODOS_LOS_PERMISOS: list[str] = ["ALL"]
 
 
 @dataclass(frozen=True)
@@ -77,9 +77,9 @@ ROL_DIRECTOR: RolFestival = RolFestival(
         "TB_RESOURCE": LEER,
         "ASSET": LEER_DATOS,
         "ASSET_PROFILE": LEER,
-        "ALARM": TODO,
-        "NOTIFICATION": TODO,
-        "PROFILE": TODO,
+        "ALARM": TODOS_LOS_PERMISOS,
+        "NOTIFICATION": TODOS_LOS_PERMISOS,
+        "PROFILE": TODOS_LOS_PERMISOS,
     },
 )
 
@@ -103,9 +103,9 @@ ROL_TECNICO: RolFestival = RolFestival(
         "DEVICE_PROFILE": LEER,
         "ASSET": LEER_DATOS,
         "ASSET_PROFILE": LEER,
-        "ALARM": TODO,
-        "NOTIFICATION": TODO,
-        "PROFILE": TODO,
+        "ALARM": TODOS_LOS_PERMISOS,
+        "NOTIFICATION": TODOS_LOS_PERMISOS,
+        "PROFILE": TODOS_LOS_PERMISOS,
     },
 )
 

@@ -41,7 +41,11 @@ from configuracion.alarmas import (
     CLAVE_NIVEL_PARA_APAGAR,
     REGLAS_ALARMA_NIVEL,
 )
-from configuracion.escenario import FECHA_FIN, FECHA_INICIO, HORA_FIN_SIMULACION
+from configuracion.escenario import (
+    FECHA_FIN,
+    FECHA_INICIO,
+    HORA_FIN_SIMULACION,
+)
 from configuracion.recinto import ZONA_HORARIA, ZONAS
 from simulacion.terminal.mensajes_terminal import configurar_mensajes
 from thingsboard.cliente_api_thingsboard import ClienteThingsBoard
@@ -105,7 +109,10 @@ def niveles_de_la_zona(
         activo["id"], [CLAVE_NIVEL, CLAVE_NIVEL_PARA_APAGAR],
         desde_ms, hasta_ms,
     )
-    nivel = {v["ts"]: int(float(v["value"])) for v in serie.get(CLAVE_NIVEL, [])}
+    nivel = {
+        v["ts"]: int(float(v["value"]))
+        for v in serie.get(CLAVE_NIVEL, [])
+    }
     para_apagar = {
         v["ts"]: int(float(v["value"]))
         for v in serie.get(CLAVE_NIVEL_PARA_APAGAR, [])

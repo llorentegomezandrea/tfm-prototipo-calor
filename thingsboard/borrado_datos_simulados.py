@@ -37,10 +37,10 @@ limpieza_alarmas.py):
 9. Borra todas las alarmas.
 
 Si después de los pasos 1 a 6 aún quedan datos, espera un minuto y hace
-otra ronda completa, desde el paso 1, como mucho tres rondas. En las pruebas, la
-primera ronda después de una simulación completa dejaba a menudo datos con
-la hora actual en las zonas y la segunda salía limpia, igual que al lanzar
-el programa dos veces seguidas.
+otra ronda completa, desde el paso 1, como mucho tres rondas. En las
+pruebas, la primera ronda después de una simulación completa dejaba a
+menudo datos con la hora actual en las zonas y la segunda salía limpia,
+igual que al lanzar el programa dos veces seguidas.
 
 Tres detalles importan:
 
