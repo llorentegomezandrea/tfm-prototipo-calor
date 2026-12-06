@@ -115,9 +115,9 @@ ROL_TECNICO: RolFestival = RolFestival(
 # =============================================================================
 
 # Panel que ve el director al entrar, con su título en ThingsBoard. Es la
-# copia de la versión 3 del panel del director, que lleva la tabla de
+# copia de la versión 3.1 del panel del director, que lleva la tabla de
 # alarmas.
-PANEL_DIRECTOR: str = "Panel del director del PAE v3.0"
+PANEL_DIRECTOR: str = "Panel del director del PAE v3.1"
 
 
 @dataclass(frozen=True)

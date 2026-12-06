@@ -161,3 +161,10 @@ VALOR_POR_DEFECTO_ACTIVO: str = "true"
 DETALLES_ALARMA_SIN_DATOS: str = (
     "El equipo no ha enviado datos en su tiempo de inactividad"
 )
+# La alarma «Equipo sin datos» se pasa también a la zona del equipo por la
+# relación «Contains» (versión 3.1). Así sale en la tabla de alarmas del
+# panel del director, en la fila de su zona: sin datos, el nivel de la zona
+# se queda con el último valor calculado y el director debe saber que no
+# está al día (apartado 4.2.4.2). «Dato no válido» no se pasa, porque ese
+# dato se descarta y el nivel sigue calculándose con las demás medidas.
+PROPAGAR_SIN_DATOS_A_LA_ZONA: bool = True

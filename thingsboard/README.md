@@ -246,6 +246,14 @@ equipo tiene además dos alarmas, también con aviso al técnico:
 | Dato no válido | Major | la temperatura fuera del rango de medida del sensor | la temperatura dentro del rango |
 | Equipo sin datos | Major | atributo `active` = false (ThingsBoard lo pone al pasar el tiempo de inactividad) | `active` = true (vuelve a enviar) |
 
+Desde la versión 3.1, «Equipo sin datos» se pasa también a la zona del
+equipo por la relación «Contains» (propagación de alarmas de ThingsBoard).
+Así sale en la tabla de alarmas del director, en la fila de su zona: sin
+datos, el nivel de la zona se queda con el último valor calculado y el
+director debe saber que no está al día (apartado 4.2.4.2). «Dato no
+válido» no se pasa, porque ese dato se descarta y el nivel sigue
+calculándose con las demás medidas.
+
 Rangos de medida (`configuracion/validez_datos.py`): temperatura húmeda
 natural 0 … 80 °C (DMA122), de globo −5 … 95 °C (DL-BLG) y del aire −50 …
 60 °C (DL-ATM41G2). El campo «Nivel de alerta actual» y el programa de
@@ -316,7 +324,7 @@ atributos (`python -m thingsboard.configuracion_zonas`).
 | Nivel previsto hora a hora (24 h) (Markdown/HTML card, versión 2) | Una fila por zona y una casilla por cada una de las 24 horas siguientes, del color del nivel previsto, con la hora del cálculo arriba. Una línea marca el cambio de día. Al pasar el ratón por una casilla se ven la zona, la hora y el nivel. Lee `niveles_previstos_24h`, una letra por hora (V, A, N, R) |
 | WBGT medido y previsto (Line chart) | Una línea continua por zona, de su color, con el WBGT medio de la última hora y, desde la versión 2, una discontinua gris oscuro por zona con `wbgt_previsto` (lo previsto una hora antes y, por delante, las 24 horas siguientes). Eje de 15 a 35 °C y umbrales de la Tabla 3 (25, 28 y 31 °C). Es el nivel que tendría cada zona solo por calor. Las previstas van en gris oscuro porque las de las 8 zonas coinciden casi del todo, y del color de cada zona solo se vería la de la última (Z8, gris claro); en la leyenda salen una sola vez, como «Previsto (discontinua)» |
 | Densidad máxima por zona (Line chart) | Una línea por zona con `densidad_maxima` y el umbral de 3 p/m², para ver cuándo la densidad sube un nivel |
-| Alarmas activas (Alarms table, versión 3) | Las alarmas encendidas de las ocho zonas, con columnas cortas para que quepa junto al plano: zona (con su color), nivel («Amarillo», «Naranja» o «Rojo», como etiqueta de color), desde cuándo («08/07 10:02», hora del dato) y estado («Sin reconocer» o «Reconocida»). Las rojas van arriba, salvo «Posible fallo de estación», que va encima de todas (la tabla ordena por el nombre de la alarma, de la Z a la A). Sale como etiqueta morada «Fallo de estación», para que el director sepa que lo medido en esa zona puede no ser cierto. El director puede reconocer cada alarma y escribir un comentario; no puede apagarlas a mano, porque se apagan solas con la histéresis |
+| Alarmas activas (Alarms table, versión 3) | Las alarmas encendidas de las ocho zonas, con columnas cortas para que quepa junto al plano: zona (con su color), nivel («Amarillo», «Naranja» o «Rojo», como etiqueta de color), desde cuándo («08/07 10:02», hora del dato) y estado («Sin reconocer» o «Reconocida»). Las rojas van arriba, salvo «Posible fallo de estación», que va encima de todas (la tabla ordena por el nombre de la alarma, de la Z a la A). Sale como etiqueta morada «Fallo de estación», para que el director sepa que lo medido en esa zona puede no ser cierto. Desde la versión 3.1 salen también las alarmas «Equipo sin datos» que los equipos pasan a su zona, como etiqueta gris «Sin datos» (la tabla busca también las alarmas propagadas). En estas, «Desde» es la hora real y no la del festival, porque ThingsBoard marca los equipos como inactivos con su propio reloj. El director puede reconocer cada alarma y escribir un comentario; no puede apagarlas a mano, porque se apagan solas con la histéresis |
 
 Distribución (24 columnas), para que el panel entero quepa en una
 pantalla:
@@ -361,8 +369,8 @@ Detalles de la configuración:
   (la última hora real) el gráfico saldría vacío.
 
 Para tener en ThingsBoard las copias de cada versión, cada una se importa
-con su número en el título. La de la versión 3, «Panel del director del PAE
-v3.0», es el panel de inicio del director (`configuracion/usuarios.py`).
+con su número en el título. La de la versión 3.1, «Panel del director del
+PAE v3.1», es el panel de inicio del director (`configuracion/usuarios.py`).
 
 ## Usuarios del festival
 
@@ -384,7 +392,7 @@ python -m thingsboard.configuracion_usuarios
   «Técnico del festival»: leer las zonas y los equipos y gestionar las
   alarmas y sus avisos. Ninguno ve la configuración. Si se intenta abrir
   otra página, ThingsBoard responde «Permiso denegado».
-- El director entra a su «Panel del director del PAE v3.0». El técnico no
+- El director entra a su «Panel del director del PAE v3.1». El técnico no
   tiene panel (el panel es del director, apartado 4.2.5): entra a sus
   avisos y a la lista de alarmas. Los dos, con ThingsBoard en español.
 - Los correos se leen del `.env` (`CORREO_DIRECTOR` y `CORREO_TECNICO`),
@@ -404,7 +412,9 @@ llegan a la campana de ThingsBoard (Notification center):
 
 | Regla de aviso | Alarmas | Destinatario |
 |---|---|---|
-| Nivel de alerta al director | Nivel amarillo o superior, Nivel naranja o superior y Nivel rojo | Director del PAE |
+| Nivel amarillo al director | Nivel amarillo o superior | Director del PAE |
+| Nivel naranja al director | Nivel naranja o superior | Director del PAE |
+| Nivel rojo al director | Nivel rojo | Director del PAE |
 | Previsión menos fiable al director | Previsión menos fiable (activo «Recinto») | Director del PAE |
 | Posible fallo de estación al técnico | Posible fallo de estación | Técnicos de mantenimiento |
 | Dato no válido al técnico | Dato no válido (de cada equipo) | Técnicos de mantenimiento |
@@ -415,9 +425,18 @@ python -m thingsboard.configuracion_avisos
 ```
 
 - Avisan solo cuando la alarma salta, no cuando se apaga.
-- El texto está en español, p. ej., «Z3: Nivel naranja o superior. La zona
-  Z3 ha subido de nivel (Nivel naranja o superior). Mira su WBGT y su
-  previsión en el panel.»
+- El texto está en español. Desde la versión 3.1, cada aviso de nivel
+  lleva, resumidas, las acciones que el criterio propone para ese nivel
+  (Tabla 4 del TFM), p. ej., «Z1: nivel naranja. La zona Z1 pasa a
+  naranja. Acciones (y las del amarillo). Público, más agua,
+  nebulizadores, zonas verdes y más sanitarios. Trabajadores, turnos
+  cortos. Artistas, pausas o cambio de horario. Anota cuáles aplicas al
+  reconocerla.» ThingsBoard no admite textos de la campana de más de 250
+  caracteres, así que el programa comprueba la longitud antes de crearlos.
+  Las acciones están en `configuracion/avisos.py` (`ACCIONES_NIVELES`).
+- La regla de la versión 3, «Nivel de alerta al director», queda
+  desactivada al ejecutar el programa (no se borra), igual que la que trae
+  ThingsBoard por defecto.
 - El programa desactiva (no borra) la regla de aviso que trae ThingsBoard
   por defecto para las alarmas. Avisa de todas las alarmas a los usuarios
   con autoridad de tenant, y en ThingsBoard 4.4 el director y el técnico la

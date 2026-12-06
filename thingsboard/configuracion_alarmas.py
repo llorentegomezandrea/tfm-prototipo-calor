@@ -66,6 +66,7 @@ from configuracion.alarmas import (
     NOMBRE_ALARMA_FALLO,
     NOMBRE_ALARMA_PREVISION,
     NOMBRE_ALARMA_SIN_DATOS,
+    PROPAGAR_SIN_DATOS_A_LA_ZONA,
     REGLAS_ALARMA_NIVEL,
     VALOR_POR_DEFECTO,
     VALOR_POR_DEFECTO_ACTIVO,
@@ -78,6 +79,7 @@ from configuracion.plataforma_thingsboard import (
     DESCRIPCION_PERFIL_RECINTO,
     PERFIL_RECINTO,
     PERFIL_ZONA,
+    TIPO_RELACION,
 )
 from configuracion.validez_datos import RANGOS_VALIDOS, RangoValido
 from simulacion.terminal.mensajes_terminal import configurar_mensajes
@@ -351,12 +353,14 @@ def definicion_regla_sin_datos(id_perfil: dict) -> dict:
                     CLAVE_ACTIVO, "BOOLEAN", IGUAL, True,
                 ),
             },
-            "propagate": False,
+            "propagate": PROPAGAR_SIN_DATOS_A_LA_ZONA,
+            "propagateRelationTypes": [TIPO_RELACION],
         },
         "additionalInfo": {
             "description": (
                 "Salta cuando el equipo pasa a inactivo y se apaga cuando "
-                "vuelve a enviar (TFM, prototipo v3)"
+                "vuelve a enviar; se pasa también a su zona (TFM, "
+                "prototipo v3.1)"
             ),
         },
     }

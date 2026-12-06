@@ -4,7 +4,9 @@ Configuración de los avisos de ThingsBoard (versión 3).
 Contiene:
 
 - Los destinatarios: el grupo del director y el de los técnicos.
-- Las plantillas: el texto de cada aviso.
+- Las plantillas: el texto de cada aviso. Los avisos de nivel llevan las
+  acciones que el criterio propone para ese nivel (Tabla 4 del TFM), para
+  que el director decida cuáles aplica (versión 3.1).
 - Las reglas: qué alarmas avisan y a quién. Al director, las del nivel y
   «Previsión menos fiable»; al técnico, las de los equipos: «Posible fallo
   de estación», «Dato no válido» y «Equipo sin datos» (los tres casos del
@@ -18,7 +20,8 @@ baja. El panel ya enseña el nivel de cada momento.
 En los textos, ThingsBoard cambia cada ${…} por su valor:
 
 - ${alarmOriginatorName}: la zona, p. ej., «Z3».
-- ${alarmType}: el nombre de la alarma, p. ej., «Nivel naranja o superior».
+- ${alarmType}: el nombre de la alarma, p. ej., «Nivel naranja o superior»
+  (ya no se usa en los textos; se deja como ejemplo).
 
 Los detalles de la alarma (el WBGT medio) no se ponen en el texto: en la
 prueba, ThingsBoard no cambió ${data} por su valor y el aviso enseñaba
@@ -67,16 +70,100 @@ class PlantillaAviso:
     color: str
 
 
-PLANTILLA_NIVEL: PlantillaAviso = PlantillaAviso(
-    nombre="Nivel de alerta de una zona",
-    asunto="${alarmOriginatorName}: ${alarmType}",
-    texto=(
-        "La zona ${alarmOriginatorName} ha subido de nivel "
-        "(${alarmType}). Mira su WBGT y su previsión en el panel."
+# Acciones de cada nivel según la Tabla 4 del TFM (apartado 4.1.3), para
+# el público, los trabajadores y los artistas, resumidas porque ThingsBoard
+# no admite avisos de la campana de más de 250 caracteres. Cada nivel suma
+# las suyas a las del nivel anterior.
+@dataclass(frozen=True)
+class AccionesNivel:
+    """Acciones que el criterio propone al director para un nivel.
+
+    Attributes:
+        nivel_minimo: código del nivel (1 amarillo, 2 naranja, 3 rojo).
+        color: nombre del color del nivel, en minúscula.
+        publico: acciones para el público.
+        trabajadores: acciones para los trabajadores.
+        artistas: acciones para los artistas.
+        color_icono: color del icono del aviso, el del nivel en el panel.
+    """
+
+    nivel_minimo: int
+    color: str
+    publico: str
+    trabajadores: str
+    artistas: str
+    color_icono: str
+
+
+ACCIONES_NIVELES: tuple[AccionesNivel, ...] = (
+    AccionesNivel(
+        nivel_minimo=1,
+        color="amarillo",
+        publico="mensajes para beber agua y buscar sombra",
+        trabajadores="pausas a la sombra",
+        artistas="agua y sombra en el escenario",
+        color_icono="#F5C800",
     ),
-    icono="thermostat",
-    color="#F07814",
+    AccionesNivel(
+        nivel_minimo=2,
+        color="naranja",
+        publico="más agua, nebulizadores, zonas verdes y más sanitarios",
+        trabajadores="turnos cortos",
+        artistas="pausas o cambio de horario",
+        color_icono="#F07814",
+    ),
+    AccionesNivel(
+        nivel_minimo=3,
+        color="rojo",
+        publico="entrada limitada y, si no basta, suspensión",
+        trabajadores="solo tareas imprescindibles",
+        artistas="retrasar o pausar la actuación",
+        color_icono="#D71E1E",
+    ),
 )
+
+# Frase del final de los avisos de nivel: las acciones que aplica el
+# director quedan anotadas en el comentario de la alarma (apartado 4.2.5).
+FRASE_RECONOCER: str = "Anota cuáles aplicas al reconocerla."
+
+# Longitud máxima del texto de un aviso de la campana en ThingsBoard
+# (cuenta cada ${…} tal cual, antes de cambiarlo por su valor).
+LONGITUD_MAXIMA_TEXTO_WEB: int = 250
+
+
+def plantilla_nivel(acciones: AccionesNivel) -> PlantillaAviso:
+    """Plantilla del aviso de un nivel, con sus acciones propuestas.
+
+    Ejemplo de texto del naranja: «La zona Z1 pasa a naranja.
+    Acciones (y las del amarillo). Público, más agua…».
+
+    Raises:
+        ValueError: si el texto pasa del límite de ThingsBoard.
+    """
+    anterior = ""
+    if acciones.nivel_minimo > 1:
+        nivel_anterior = ACCIONES_NIVELES[acciones.nivel_minimo - 2]
+        anterior = f" (y las del {nivel_anterior.color})"
+    texto = (
+        "La zona ${alarmOriginatorName} pasa a "
+        f"{acciones.color}. Acciones{anterior}. "
+        f"Público, {acciones.publico}. "
+        f"Trabajadores, {acciones.trabajadores}. "
+        f"Artistas, {acciones.artistas}. {FRASE_RECONOCER}"
+    )
+    if len(texto) > LONGITUD_MAXIMA_TEXTO_WEB:
+        raise ValueError(
+            f"El aviso del nivel {acciones.color} tiene {len(texto)} "
+            f"caracteres; ThingsBoard admite {LONGITUD_MAXIMA_TEXTO_WEB}",
+        )
+    return PlantillaAviso(
+        nombre=f"Nivel {acciones.color} de una zona",
+        asunto="${alarmOriginatorName}: " + f"nivel {acciones.color}",
+        texto=texto,
+        icono="thermostat",
+        color=acciones.color_icono,
+    )
+
 
 PLANTILLA_PREVISION: PlantillaAviso = PlantillaAviso(
     nombre="Previsión menos fiable",
@@ -149,11 +236,16 @@ class ReglaAviso:
 
 
 REGLAS_AVISO: tuple[ReglaAviso, ...] = (
-    ReglaAviso(
-        nombre="Nivel de alerta al director",
-        plantilla=PLANTILLA_NIVEL,
-        tipos_alarma=tuple(regla.nombre for regla in REGLAS_ALARMA_NIVEL),
-        grupo_destino=DIRECTOR.grupo,
+    *(
+        ReglaAviso(
+            nombre=f"Nivel {acciones.color} al director",
+            plantilla=plantilla_nivel(acciones),
+            tipos_alarma=(regla.nombre,),
+            grupo_destino=DIRECTOR.grupo,
+        )
+        for regla, acciones in zip(
+            REGLAS_ALARMA_NIVEL, ACCIONES_NIVELES, strict=True,
+        )
     ),
     ReglaAviso(
         nombre="Previsión menos fiable al director",

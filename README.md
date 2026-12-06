@@ -38,6 +38,7 @@ Mosquitto y ThingsBoard se ejecutan en contenedores de Docker.
 | 1 | `v1.0` | Nivel de alerta actual: programa de simulación, campos calculados y panel del director | 4.3.2 |
 | 2 | `v2.0` | Nivel de alerta previsto: programa de previsión y análisis de sus resultados | 4.3.3 |
 | 3 | `v3.0` | Alarmas con histéresis, usuarios del festival y avisos al director y al técnico | 4.3.4 |
+| 3.1 | `v3.1` | Acciones de cada nivel en los avisos al director y «Equipo sin datos» en la tabla de alarmas del panel | 4.3.4 |
 
 ## Estructura del repositorio
 
@@ -196,11 +197,14 @@ la simulación parada todos están inactivos.
   que se apagan con 0,5 °C de margen (histéresis); «Previsión menos fiable»
   en el activo «Recinto»; «Posible fallo de estación» en cada zona; y
   «Dato no válido» y «Equipo sin datos» en cada equipo de las estaciones.
+  «Equipo sin datos» se pasa también a su zona y sale en el panel del
+  director (versión 3.1).
 - **Usuarios.** El director del PAE, con su panel, y el técnico de
   mantenimiento, sin panel, cada uno en su grupo y con un rol que solo
   tiene los permisos que necesita. Sus correos van en el `.env` (ver
   `.env.example`).
-- **Avisos.** Al director, las alarmas del nivel y «Previsión menos
+- **Avisos.** Al director, las alarmas del nivel, con las acciones que
+  el criterio propone para cada nivel (versión 3.1), y «Previsión menos
   fiable»; al técnico, las de los equipos y «Posible fallo de estación».
 
 Para probar los tres avisos al técnico (apartado 4.2.4.2), el simulador
@@ -228,6 +232,19 @@ El primer comando ajusta el tiempo de inactividad a la velocidad de la
 simulación, porque ThingsBoard lo cuenta en hora real (ver
 `thingsboard/README.md`).
 
+La versión 3.1 se probó con una simulación más corta, el 10/07 de 11:00 a
+23:00, con un equipo sin datos de 21:00 a 22:30. Salen los avisos amarillos
+y naranjas con sus acciones, y «Sin datos» en la zona Z6 del panel del
+director:
+
+```bash
+python -m thingsboard.borrado_datos_simulados --inicio "2026-07-10 11:00"
+python -m simulacion.ejecutar_simulacion --velocidad 30 \
+    --desde "2026-07-10 11:00" --hasta "2026-07-10 23:00" \
+    --equipo-sin-datos Z6-TG --sin-datos-desde "2026-07-10 21:00" \
+    --sin-datos-hasta "2026-07-10 22:30"
+```
+
 Después de una simulación completa, con ThingsBoard arrancado, estos
 programas cuentan los avisos de nivel que habría recibido el director con
 histéresis y sin ella y descargan los datos de las zonas para los gráficos
@@ -254,4 +271,4 @@ python -m thingsboard.graficos_alarmas
 
 Los commits siguen Conventional Commits, `tipo(ámbito): descripción`, con
 los tipos `feat`, `fix`, `docs`, `refactor`, `test`, `build` y `chore`. Al
-cerrar cada versión se pone su etiqueta (`v1.0`, `v2.0` y `v3.0`).
+cerrar cada versión se pone su etiqueta (`v1.0`, `v2.0`, `v3.0` y `v3.1`).
