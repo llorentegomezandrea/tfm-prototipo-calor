@@ -160,8 +160,8 @@ python -m prevision.analizar_resultados_prevision
 Compara tres métodos: la previsión con la corrección de cada hora, la fórmula
 sola y la persistencia («seguirá igual que ahora»), la previsión más simple.
 Guarda en `resultados/<nombre del registro>/` las tablas en CSV (con punto y
-coma y coma decimal, para Excel) y siete gráficos en PNG, cada uno con su
-título. Cinco son generales (las ocho zonas juntas) y dos son por zona:
+coma y coma decimal, para Excel) y ocho gráficos en PNG, cada uno con su
+título. Seis son generales (las ocho zonas juntas) y dos son por zona:
 
 | Gráfico | Qué enseña |
 |---|---|
@@ -170,6 +170,7 @@ título. Cinco son generales (las ocho zonas juntas) y dos son por zona:
 | `sesgo_por_hora_del_dia.png` | En qué horas del día la fórmula se pasa o se queda corta |
 | `error_por_dia_del_modelo.png` | Error del modelo de cada día, tras cada reentrenamiento (barras agrupadas) |
 | `matriz_confusion_niveles.png` | Matriz de confusión de los niveles a 1 h y a 24 h: aciertos, falsas alarmas y avisos que faltan |
+| `deteccion_fallos.png` | Diferencia entre lo medido y la fórmula en cada zona y cada hora, con los avisos de «previsión menos fiable» y de «posible fallo de estación» (versión 3) |
 | `medido_y_previsto_z1.png` | WBGT medido y previsto 1 h y 24 h antes en una zona (por defecto Z1; otra con `--zona Z5`) |
 | `medido_y_previsto_por_zona.png` | Lo mismo para las ocho zonas, en gráficos pequeños con la misma escala |
 
@@ -227,13 +228,27 @@ El primer comando ajusta el tiempo de inactividad a la velocidad de la
 simulación, porque ThingsBoard lo cuenta en hora real (ver
 `thingsboard/README.md`).
 
-Después de una simulación completa, este programa cuenta los avisos de
-nivel que habría recibido el director con histéresis y sin ella (apartado
-4.3.5 del TFM):
+Después de una simulación completa, con ThingsBoard arrancado, estos
+programas cuentan los avisos de nivel que habría recibido el director con
+histéresis y sin ella y descargan los datos de las zonas para los gráficos
+de las alarmas (apartado 4.3.5 del TFM):
 
 ```bash
 python -m thingsboard.recuento_avisos_histeresis
+python -m thingsboard.descarga_series_zonas
 ```
+
+Con esos datos, este programa dibuja los gráficos de las alarmas en
+`resultados/alarmas/`, sin necesidad de ThingsBoard:
+
+```bash
+python -m thingsboard.graficos_alarmas
+```
+
+| Gráfico | Qué enseña |
+|---|---|
+| `cronograma_alarmas.png` | La alarma de nivel más alta encendida en cada zona durante todo el festival, con «Posible fallo de estación» y «Previsión menos fiable» |
+| `ejemplo_histeresis_z1.png` | La primera vez que salta «Nivel rojo» en Z1: cuándo se apagaría sin histéresis y cuándo se apaga con ella (otra zona y alarma con `--zona Z3 --nivel 2`) |
 
 ## Convención de los commits
 

@@ -14,6 +14,10 @@ apartado 4.3.5 del TFM. Contiene:
   zonas juntas).
 - graficos_por_zona_prevision.py, con el WBGT medido y previsto de cada
   zona.
+- diferencias_medido_formula.py, que saca del CSV la diferencia entre lo
+  medido y la fórmula con la que se detectan los fallos (versión 3).
+- grafico_deteccion_fallos.py, con los avisos de «previsión menos
+  fiable» y de «posible fallo de estación» de todo el festival.
 
 Prototipo del TFM «Diseño de una arquitectura IoT para la gestión del
 riesgo por estrés térmico en festivales al aire libre».

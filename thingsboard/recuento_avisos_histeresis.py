@@ -13,7 +13,8 @@ alarma de nivel, y por tanto cuántos avisos habría recibido el director:
   prototipo.
 
 Ejemplo: si el WBGT medio de una zona va 24,98 → 25,02 → 24,97 → 25,03,
-sin histéresis son dos avisos de amarillo y con histéresis, uno.
+sin histéresis son dos avisos de amarillo y con histéresis, uno. Cuándo
+está encendida cada alarma lo calcula thingsboard/analisis/estados_alarmas.py.
 
 Es un resultado para el apartado 4.3.5 del TFM. Guarda la tabla en
 resultados/avisos_histeresis.csv. Se ejecuta desde la raíz del
@@ -30,9 +31,7 @@ Máster Universitario en Industria 4.0, UNIR, 2026
 import argparse
 import csv
 import logging
-from datetime import datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import requests
 
@@ -41,13 +40,16 @@ from configuracion.alarmas import (
     CLAVE_NIVEL_PARA_APAGAR,
     REGLAS_ALARMA_NIVEL,
 )
-from configuracion.escenario import (
-    FECHA_FIN,
-    FECHA_INICIO,
-    HORA_FIN_SIMULACION,
-)
-from configuracion.recinto import ZONA_HORARIA, ZONAS
+from configuracion.recinto import ZONAS
 from simulacion.terminal.mensajes_terminal import configurar_mensajes
+from thingsboard.analisis.estados_alarmas import (
+    alarma_encendida,
+    contar_avisos,
+)
+from thingsboard.analisis.periodo_festival import (
+    en_milisegundos,
+    inicio_y_fin_festival,
+)
 from thingsboard.cliente_api_thingsboard import ClienteThingsBoard
 
 __author__ = "Andrea Llorente Gómez"
@@ -57,42 +59,12 @@ registro = logging.getLogger("recuento_avisos_histeresis")
 RAIZ_REPOSITORIO: Path = Path(__file__).resolve().parents[1]
 RUTA_TABLA: Path = RAIZ_REPOSITORIO / "resultados" / "avisos_histeresis.csv"
 
-MILISEGUNDOS_POR_SEGUNDO: int = 1000
 CODIGO_SALIDA_ERROR: int = 1
 
 
 # =============================================================================
-# Recuento
+# Niveles de cada zona
 # =============================================================================
-
-def avisos_sin_histeresis(niveles: list[int], nivel_minimo: int) -> int:
-    """Veces que el nivel pasa de estar por debajo del umbral a llegar a
-    él (la primera vez cuenta si empieza ya por encima)."""
-    avisos = 0
-    encendida = False
-    for nivel in niveles:
-        if nivel >= nivel_minimo and not encendida:
-            avisos += 1
-        encendida = nivel >= nivel_minimo
-    return avisos
-
-
-def avisos_con_histeresis(
-    niveles: list[int], niveles_para_apagar: list[int], nivel_minimo: int,
-) -> int:
-    """Veces que salta la alarma si solo se apaga cuando el nivel para
-    apagar baja del umbral."""
-    avisos = 0
-    encendida = False
-    for nivel, para_apagar in zip(niveles, niveles_para_apagar):
-        if nivel >= nivel_minimo:
-            if not encendida:
-                avisos += 1
-            encendida = True
-        elif encendida and para_apagar < nivel_minimo:
-            encendida = False
-    return avisos
-
 
 def niveles_de_la_zona(
     cliente: ClienteThingsBoard, codigo: str, desde_ms: int, hasta_ms: int,
@@ -150,32 +122,27 @@ def main() -> None:
     """Cuenta los avisos y guarda la tabla."""
     argumentos = leer_argumentos()
     configurar_mensajes(argumentos.detallado)
-    zona_horaria = ZoneInfo(ZONA_HORARIA)
-    desde = datetime.combine(FECHA_INICIO, datetime.min.time(), zona_horaria)
-    # La simulación termina a las 03:00 del día siguiente al último.
-    hasta = datetime.combine(
-        FECHA_FIN + timedelta(days=1), HORA_FIN_SIMULACION, zona_horaria,
-    )
+    desde, hasta = inicio_y_fin_festival()
     filas = []
     try:
         cliente = ClienteThingsBoard()
         for zona in ZONAS:
             niveles, para_apagar = niveles_de_la_zona(
                 cliente, zona.codigo,
-                int(desde.timestamp() * MILISEGUNDOS_POR_SEGUNDO),
-                int(hasta.timestamp() * MILISEGUNDOS_POR_SEGUNDO),
+                en_milisegundos(desde), en_milisegundos(hasta),
             )
             for regla in REGLAS_ALARMA_NIVEL:
                 filas.append({
                     "zona": zona.codigo,
                     "alarma": regla.nombre,
                     "calculos": len(niveles),
-                    "avisos_sin_histeresis": avisos_sin_histeresis(
-                        niveles, regla.nivel_minimo,
-                    ),
-                    "avisos_con_histeresis": avisos_con_histeresis(
+                    "avisos_sin_histeresis": contar_avisos(alarma_encendida(
                         niveles, para_apagar, regla.nivel_minimo,
-                    ),
+                        con_histeresis=False,
+                    )),
+                    "avisos_con_histeresis": contar_avisos(alarma_encendida(
+                        niveles, para_apagar, regla.nivel_minimo,
+                    )),
                 })
     except (RuntimeError, requests.RequestException) as error:
         registro.error("%s", error)

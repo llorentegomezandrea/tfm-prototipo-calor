@@ -3,7 +3,7 @@ Análisis de los resultados de la previsión de una simulación completa.
 
 Compara lo que previó el programa de previsión con el WBGT que se midió
 después y guarda las tablas y los gráficos del apartado 4.3.5 del TFM en
-la carpeta «resultados/<nombre del registro>». Responde a cinco preguntas:
+la carpeta «resultados/<nombre del registro>». Responde a seis preguntas:
 
 1. ¿Cuánto se equivoca la previsión según las horas de antelación?
 2. ¿Ayuda la corrección de cada hora con lo medido?
@@ -12,6 +12,8 @@ la carpeta «resultados/<nombre del registro>». Responde a cinco preguntas:
 4. ¿Mejora el modelo tras cada reentrenamiento nocturno?
 5. ¿En qué horas del día se equivoca más, y sirve el aviso de «previsión
    menos fiable»?
+6. ¿Cuándo avisó el programa de «previsión menos fiable» y de un
+   «posible fallo de estación» (versión 3)?
 
 Se ejecuta después de una simulación completa con el programa de
 previsión. Por defecto usa el registro más reciente:
@@ -44,6 +46,10 @@ from prevision.analisis.calculo_errores_prevision import (
     resumir,
     solo_comparables,
 )
+from prevision.analisis.diferencias_medido_formula import leer_diferencias
+from prevision.analisis.grafico_deteccion_fallos import (
+    dibujar_deteccion_fallos,
+)
 from prevision.analisis.graficos_por_zona_prevision import (
     dibujar_medido_y_previsto,
     dibujar_medido_y_previsto_por_zona,
@@ -56,6 +62,7 @@ from prevision.analisis.graficos_resultados_prevision import (
     dibujar_sesgo_por_hora_del_dia,
 )
 from prevision.analisis.lectura_previsiones_emitidas import (
+    leer_filas,
     leer_previsiones_evaluadas,
 )
 from prevision.analisis.tablas_resultados_prevision import (
@@ -245,6 +252,10 @@ def main() -> None:
     )
     dibujar_matrices_confusion(
         carpeta / "matriz_confusion_niveles.png", matrices,
+    )
+    dibujar_deteccion_fallos(
+        carpeta / "deteccion_fallos.png",
+        leer_diferencias(leer_filas(ruta_registro)),
     )
     registro.info("Gráficos guardados en %s",
                   carpeta.relative_to(RAIZ_REPOSITORIO))

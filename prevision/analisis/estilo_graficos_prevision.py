@@ -5,10 +5,14 @@ Reúne lo que comparten todos los gráficos, para que se vean iguales en el
 TFM. Contiene:
 
 - El tamaño (el ancho de la página del Word) y la resolución.
-- Los colores: los azules del documento del TFM y un color fijo por
-  método, el mismo en todos los gráficos.
+- Los colores: los azules del documento del TFM, un color fijo por
+  método y un color fijo por zona (el del panel del director).
 - Las funciones para crear una figura, darle título y subtítulo, preparar
-  los ejes, poner la leyenda y guardarla como PNG.
+  los ejes (también el de los días del festival), poner la leyenda y
+  guardarla como PNG.
+
+Lo usan también los gráficos de las alarmas (thingsboard/analisis), para
+que todos los gráficos del TFM se vean iguales.
 
 Los colores son los del Word: el azul de UNIR de los títulos (#0098CD)
 para la previsión con corrección, el azul oscuro de las tablas (#1F4E79)
@@ -23,14 +27,17 @@ Máster Universitario en Industria 4.0, UNIR, 2026
 """
 
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import matplotlib
 
 matplotlib.use("Agg")  # Dibuja en archivos, sin abrir ventanas.
 
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 
+from configuracion.recinto import ZONA_HORARIA
 from prevision.analisis.calculo_errores_prevision import (
     CON_CORRECCION,
     PERSISTENCIA,
@@ -92,6 +99,24 @@ ESTILO_METODOS: dict[str, dict] = {
 # Colores de los umbrales de la Tabla 3, los mismos que en el panel.
 COLORES_UMBRALES: tuple[str, ...] = ("#F5C800", "#F07814", "#D71E1E")
 
+# Color fijo de cada zona, el mismo que en el panel del director, para los
+# gráficos con una línea por zona.
+COLORES_ZONAS: dict[str, str] = {
+    "Z1": "#0D3B8C",
+    "Z2": "#64B5F6",
+    "Z3": "#6A1B9A",
+    "Z4": "#F48FB1",
+    "Z5": "#8D6E63",
+    "Z6": "#212121",
+    "Z7": "#00ACC1",
+    "Z8": "#BDBDBD",
+}
+
+# Eje de los días del festival.
+FORMATO_DIA: str = "%d/%m"
+HORAS_MARCAS_PEQUENAS: tuple[int, ...] = (6, 12, 18)
+COLOR_CUADRICULA_DIA: str = "#BFBFBF"
+
 GROSOR_LINEA: float = 1.6
 TAMANO_PUNTO: float = 4.5
 
@@ -134,6 +159,24 @@ def poner_titulo(figura: plt.Figure, titulo: str, subtitulo: str) -> None:
 def leyenda(eje: Axes, **opciones) -> None:
     """Leyenda sin marco y con el texto en gris oscuro."""
     eje.legend(frameon=False, fontsize=8, labelcolor=COLOR_TEXTO, **opciones)
+
+
+def eje_de_dias(eje: Axes) -> None:
+    """Eje horizontal con los días del festival, en hora de Madrid.
+
+    Una marca con la fecha a las 00:00 de cada día («08/07») y marcas
+    pequeñas a las 06:00, 12:00 y 18:00.
+    """
+    zona_horaria = ZoneInfo(ZONA_HORARIA)
+    eje.xaxis.set_major_locator(mdates.DayLocator(tz=zona_horaria))
+    eje.xaxis.set_major_formatter(
+        mdates.DateFormatter(FORMATO_DIA, tz=zona_horaria),
+    )
+    eje.xaxis.set_minor_locator(
+        mdates.HourLocator(byhour=HORAS_MARCAS_PEQUENAS, tz=zona_horaria),
+    )
+    eje.grid(True, which="major", axis="x", color=COLOR_CUADRICULA_DIA,
+             linewidth=0.9)
 
 
 def guardar(figura: plt.Figure, ruta: Path) -> None:

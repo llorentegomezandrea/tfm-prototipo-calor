@@ -544,6 +544,31 @@ baja del umbral) y con ella (lo que hace el prototipo). Guarda la tabla en
 python -m thingsboard.recuento_avisos_histeresis
 ```
 
+## Gráficos de las alarmas
+
+Versión 3. Se hacen en dos pasos, para poder repetir los gráficos sin
+ThingsBoard:
+
+1. `descarga_series_zonas.py` guarda en `resultados/series_zonas_festival.csv`
+   los datos del festival con los que se encienden y se apagan las
+   alarmas: de cada zona, `wbgt_media_hora`, `nivel_codigo`,
+   `nivel_codigo_para_apagar` y `posible_fallo_estacion`, y del activo
+   «Recinto», `prevision_menos_fiable`.
+2. `graficos_alarmas.py` dibuja con ese CSV los gráficos en
+   `resultados/alarmas/`.
+
+```
+python -m thingsboard.descarga_series_zonas
+python -m thingsboard.graficos_alarmas
+```
+
+Las alarmas se reconstruyen con los mismos datos y las mismas reglas que
+las de ThingsBoard (`analisis/estados_alarmas.py`, que usa también el
+recuento), y no con las alarmas guardadas. ThingsBoard pone a cada alarma
+la hora real a la que se apaga (diciembre), no la hora simulada, así que
+con las alarmas guardadas no se sabría cuánto duró cada una en el
+festival.
+
 ## Comprobación de la integración (versión 1)
 
 Primera prueba de la integración, con diez minutos simulados:
