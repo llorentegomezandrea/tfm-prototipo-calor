@@ -219,19 +219,24 @@ usan las reglas de alarma para apagarse (ver «Alarmas»).
 
 ## Alarmas
 
-Versión 3. El programa `configuracion_alarmas.py` crea en el perfil de
-activo «Zona» tres reglas de alarma (Alarms → Alarm rules). Cada regla
-vigila las ocho zonas por separado:
+Versión 3. El programa `configuracion_alarmas.py` crea las reglas de alarma
+(Alarms → Alarm rules). Las del perfil de activo «Zona» vigilan las ocho
+zonas por separado, y la del perfil «Recinto», el activo «Recinto», que el
+programa también crea:
 
 | Regla | Gravedad | Salta con | Se apaga con |
 |---|---|---|---|
 | Nivel amarillo o superior | Warning | `nivel_codigo` ≥ 1 | `nivel_codigo_para_apagar` < 1 |
 | Nivel naranja o superior | Major | `nivel_codigo` ≥ 2 | `nivel_codigo_para_apagar` < 2 |
-| Nivel rojo | Critical | `nivel_codigo` = 3 | `nivel_codigo_para_apagar` < 3 |
+| Nivel rojo | Critical | `nivel_codigo` ≥ 3 | `nivel_codigo_para_apagar` < 3 |
 | Posible fallo de estación | Major | `posible_fallo_estacion` = true | `posible_fallo_estacion` = false |
+| Previsión menos fiable (perfil «Recinto») | Minor | `prevision_menos_fiable` = true | `prevision_menos_fiable` = false |
 
-La última la avisa el programa de previsión: el WBGT medido en esa zona se
-aleja más de 2 °C de lo normal en las demás. Su aviso va al técnico.
+Las dos últimas las calcula el programa de previsión. «Posible fallo de
+estación» salta cuando el WBGT medido en una zona se aleja más de 2 °C de lo
+que pasa en las demás; su aviso va al técnico. «Previsión menos fiable»
+salta cuando todas las zonas se alejan más de 2 °C de lo previsto; su aviso
+va al director.
 
 En el perfil de cada tipo de equipo de las estaciones (versión 3), cada
 equipo tiene además dos alarmas, también con aviso al técnico:
@@ -270,9 +275,12 @@ saltar (hora simulada de julio). La hora a la que se apaga es la hora
 real, porque ThingsBoard la pone así.
 
 **Antes de una prueba.** Las reglas, como los campos calculados,
-rechazan los datos más antiguos que el último que han leído. Por eso,
-en la primera prueba, se crean después del borrado y antes de la
-simulación.
+rechazan los datos más antiguos que el último que han leído. La primera
+vez se crean después del borrado y con la simulación ya en marcha: así
+las de los niveles empiezan sin datos de julio y las de «Equipo sin
+datos» ven los equipos activos (con la simulación parada, todos están
+inactivos y saltarían 24 alarmas). En las simulaciones siguientes no hace
+falta volver a crearlas, porque el borrado las reinicia.
 
 ## Plano del panel
 
@@ -295,7 +303,7 @@ geométrico, que en la Zona central caía sobre el borde con The Loop.
 ## Panel del director
 
 `paneles/panel_del_director_del_pae.json` es el panel «Panel del director
-del PAE» de la versión 1, exportado de ThingsBoard. Se importa en
+del PAE», exportado de ThingsBoard, con todo lo de las versiones 1, 2 y 3. Se importa en
 **Dashboards → + → Import dashboard**. Lleva dentro la imagen del plano, así
 que no hay que subirla aparte. Necesita que existan las zonas y sus
 atributos (`python -m thingsboard.configuracion_zonas`).
@@ -310,11 +318,18 @@ atributos (`python -m thingsboard.configuracion_zonas`).
 | Densidad máxima por zona (Line chart) | Una línea por zona con `densidad_maxima` y el umbral de 3 p/m², para ver cuándo la densidad sube un nivel |
 | Alarmas activas (Alarms table, versión 3) | Las alarmas encendidas de las ocho zonas, con columnas cortas para que quepa junto al plano: zona (con su color), nivel («Amarillo», «Naranja» o «Rojo», como etiqueta de color), desde cuándo («08/07 10:02», hora del dato) y estado («Sin reconocer» o «Reconocida»). Las rojas van arriba, salvo «Posible fallo de estación», que va encima de todas (la tabla ordena por el nombre de la alarma, de la Z a la A). Sale como etiqueta morada «Fallo de estación», para que el director sepa que lo medido en esa zona puede no ser cierto. El director puede reconocer cada alarma y escribir un comentario; no puede apagarlas a mano, porque se apagan solas con la histéresis |
 
-Distribución (24 columnas): a la izquierda, el plano (14 columnas, la parte
-más grande del panel) y, debajo, el gráfico del WBGT (5 columnas) y el de la
-densidad (9 columnas); a la derecha (10 columnas), la hora de los datos, la
-tabla y las casillas del nivel previsto. La tabla y las casillas tienen el
-mismo tamaño y caben las ocho zonas sin barra de desplazamiento.
+Distribución (24 columnas), para que el panel entero quepa en una
+pantalla:
+
+- A la izquierda (14 columnas), el plano (7 columnas, que es lo que ocupa
+  la imagen) y, a su derecha, la tabla «Alarmas activas» (7 columnas, en
+  el hueco que dejaba el plano en la versión 2). Debajo, el gráfico del
+  WBGT (5 columnas) y el de la densidad (9 columnas), más ancho porque es
+  en el que las zonas se separan.
+- A la derecha (10 columnas), la hora de los datos, la tabla «Zonas del
+  recinto» y las casillas del nivel previsto. La tabla y las casillas
+  tienen el mismo tamaño y caben las ocho zonas sin barra de
+  desplazamiento.
 
 Detalles de la configuración:
 
@@ -338,10 +353,6 @@ Detalles de la configuración:
 - La densidad de la tabla se trunca a 2 decimales, no se redondea. Así
   «3.00» solo sale cuando la densidad llega de verdad a 3 p/m² (2,9952 sale
   «2.99»; redondeada saldría «3.00» sin subir el nivel).
-- Distribución (24 columnas): el plano a la izquierda (10 columnas); a la
-  derecha, la hora, la tabla y debajo los dos gráficos, el del WBGT más
-  estrecho (5 columnas) y el de densidad más ancho (9), porque es en el que
-  las zonas se separan.
 - El panel ocupa siempre el alto de la pantalla (Auto fill height), y la
   tabla tiene cabeceras cortas y filas de una línea, para que se vea bien
   también en la pantalla de un portátil.
@@ -349,12 +360,9 @@ Detalles de la configuración:
   julio a las 03:00, el del festival simulado. Con el periodo por defecto
   (la última hora real) el gráfico saldría vacío.
 
-En la versión 3, el plano se estrecha a 7 columnas (solo usaba la parte
-izquierda) y la tabla «Alarmas activas» ocupa el hueco que deja, a su
-derecha (columna 7, 7 × 11). Así el panel entero cabe en una pantalla.
-Para importarlo en ThingsBoard sin perder la copia
-de la versión 2, se importa con el título «Panel del director del PAE
-v3.0», que es el panel de inicio de los usuarios del festival.
+Para tener en ThingsBoard las copias de cada versión, cada una se importa
+con su número en el título. La de la versión 3, «Panel del director del PAE
+v3.0», es el panel de inicio del director (`configuracion/usuarios.py`).
 
 ## Usuarios del festival
 
@@ -475,7 +483,25 @@ segundos tras cada borrado y cada reinicio:
 6. Comprueba que no queda ningún dato posterior. Si queda alguno, repite
    desde la capa más baja que lo tenga, como mucho tres veces.
 
-Tarda unos tres minutos. Cada detalle responde a un fallo que apareció al
+Si después de eso sigue quedando algún dato, espera un minuto y repite la
+limpieza entera desde el paso 1 (una «ronda»), como mucho tres rondas. En
+las pruebas, la primera ronda casi siempre dejaba datos y la segunda salía
+limpia.
+
+Desde la versión 3 limpia también las alarmas (`limpieza_alarmas.py`):
+
+7. Borra los datos del activo «Recinto» posteriores a la hora inicial.
+8. Reinicia la memoria de las reglas de alarma, igual que los campos
+   calculados: también rechazan los datos más antiguos que el último que
+   han leído. Los valores por defecto se escriben de otra forma («0» →
+   «0.0», «false» → «False») y después se restauran. Las reglas «Equipo sin
+   datos» no se reinician: leen el atributo `active`, que tiene la hora
+   real, y al reiniciarse con la simulación parada verían los equipos
+   inactivos y saltarían 24 alarmas con su aviso al técnico.
+9. Borra todas las alarmas, encendidas y apagadas. Va al final porque al
+   reiniciar una regla puede volver a encender una alarma.
+
+Cada ronda tarda unos tres minutos. Cada detalle responde a un fallo que apareció al
 probarlo:
 
 - **Primero el valor inicial y después el borrado.** Si una clave se queda
@@ -505,9 +531,22 @@ probarlo:
   detrás. Por eso se borra lo que escriben y después se reinicia solo el
   campo del nivel, que no escribe datos que use otro campo.
 
-## Comprobación
+## Recuento de avisos con y sin histéresis
 
-Con el simulador:
+Versión 3. Después de una simulación completa, el programa
+`recuento_avisos_histeresis.py` lee de ThingsBoard `nivel_codigo` y
+`nivel_codigo_para_apagar` de cada zona y cuenta cuántas veces habría
+saltado cada alarma de nivel sin histéresis (se apaga en cuanto el nivel
+baja del umbral) y con ella (lo que hace el prototipo). Guarda la tabla en
+`resultados/avisos_histeresis.csv`.
+
+```
+python -m thingsboard.recuento_avisos_histeresis
+```
+
+## Comprobación de la integración (versión 1)
+
+Primera prueba de la integración, con diez minutos simulados:
 
 ```
 python -m simulacion.ejecutar_simulacion --velocidad 600 --desde "2026-07-08 22:00" --hasta "2026-07-08 22:10"

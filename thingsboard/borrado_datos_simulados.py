@@ -29,8 +29,15 @@ El programa limpia las capas de abajo arriba:
    queda alguno, repite desde la capa más baja que lo tenga, como mucho
    tres veces.
 
-Si después de eso aún quedan datos, espera un minuto y hace otra ronda
-completa, desde el paso 1, como mucho tres rondas. En las pruebas, la
+Después, desde la versión 3, limpia las alarmas (thingsboard/
+limpieza_alarmas.py):
+
+7. Borra los datos del activo «Recinto» posteriores a la hora inicial.
+8. Reinicia la memoria de las reglas de alarma, salvo «Equipo sin datos».
+9. Borra todas las alarmas.
+
+Si después de los pasos 1 a 6 aún quedan datos, espera un minuto y hace
+otra ronda completa, desde el paso 1, como mucho tres rondas. En las pruebas, la
 primera ronda después de una simulación completa dejaba a menudo datos con
 la hora actual en las zonas y la segunda salía limpia, igual que al lanzar
 el programa dos veces seguidas.
@@ -89,6 +96,11 @@ from configuracion.plataforma_thingsboard import (
 from configuracion.recinto import ZONA_HORARIA, ZONAS
 from simulacion.terminal.mensajes_terminal import configurar_mensajes
 from thingsboard.cliente_api_thingsboard import ClienteThingsBoard
+from thingsboard.limpieza_alarmas import (
+    borrar_datos_recinto,
+    borrar_todas_las_alarmas,
+    reiniciar_reglas_alarma,
+)
 
 __author__ = "Andrea Llorente Gómez"
 
@@ -400,7 +412,8 @@ def leer_argumentos() -> argparse.Namespace:
 def confirmar_borrado() -> bool:
     """Pide escribir la palabra de confirmación antes de borrar."""
     respuesta = input(
-        "Se borrará toda la telemetría de los dispositivos y las zonas. "
+        "Se borrarán la telemetría de los dispositivos, las zonas y el "
+        "recinto y todas las alarmas. "
         f"Escribe {PALABRA_CONFIRMACION} para continuar: "
     )
     return respuesta.strip() == PALABRA_CONFIRMACION
@@ -510,6 +523,24 @@ def limpiar_una_ronda(
     return problemas
 
 
+def limpiar_alarmas(
+    cliente: ClienteThingsBoard, hora_inicial: datetime,
+) -> None:
+    """Pasos 7 a 9 (versión 3): recinto, reglas de alarma y alarmas.
+
+    Las alarmas se borran al final, porque al reiniciar una regla puede
+    volver a evaluar sus datos y encender una alarma.
+    """
+    hora_inicial_ms = int(hora_inicial.timestamp() * MILISEGUNDOS_POR_SEGUNDO)
+    borrar_datos_recinto(cliente, hora_inicial_ms)
+    registro.info("Paso 7: datos del recinto borrados")
+    reiniciar_reglas_alarma(cliente)
+    registro.info("Paso 8: reglas de alarma reiniciadas")
+    esperar()
+    borrar_todas_las_alarmas(cliente)
+    registro.info("Paso 9: alarmas borradas")
+
+
 def main() -> None:
     """Borra los datos simulados y deja ThingsBoard listo para simular."""
     argumentos = leer_argumentos()
@@ -544,6 +575,7 @@ def main() -> None:
                 "Ronda %d: quedan datos posteriores en %d entidades",
                 ronda, len(problemas),
             )
+        limpiar_alarmas(cliente, hora_inicial)
     except (RuntimeError, requests.RequestException) as error:
         registro.error("%s", error)
         raise SystemExit(CODIGO_SALIDA_ERROR) from error

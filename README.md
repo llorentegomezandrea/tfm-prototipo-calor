@@ -12,9 +12,11 @@ para la gestión del riesgo por estrés térmico en festivales al aire libre»**
 El prototipo calcula el nivel de alerta por estrés térmico de cada zona del
 recinto Iberdrola Music (Madrid), actual y previsto para las 24 horas
 siguientes, y genera los avisos para el director del Plan de Actuación en
-Emergencias. Reproduce la parte del sistema que procesa los datos y gestiona
-los avisos (apartados 4.2.4 y 4.2.5 del TFM). Las estaciones WBGT y las
-cámaras se sustituyen por un programa de simulación (apartado 4.3.1).
+Emergencias y para el técnico de mantenimiento. Reproduce la parte del
+sistema que procesa los datos y gestiona los avisos (apartados 4.2.4 y 4.2.5
+del TFM). Las estaciones WBGT y las cámaras se sustituyen por un programa de
+simulación (apartado 4.3.1). El caso de uso es el Mad Cool Festival 2026
+(del 8 al 11 de julio de 2026).
 
 ## Componentes
 
@@ -23,24 +25,40 @@ cámaras se sustituyen por un programa de simulación (apartado 4.3.1).
 - **Programa de previsión** (Python): calcula el WBGT y el nivel previstos de
   cada zona con un modelo de regresión por zona, que aprende con la previsión
   y el WBGT medido de cada hora (versión 2).
-- **Eclipse Mosquitto**: broker MQTT que recibe las medidas.
+- **Eclipse Mosquitto**: broker MQTT que recibe las medidas y la previsión.
 - **ThingsBoard 4.4**: plataforma IoT que calcula el nivel de alerta, genera
-  los avisos y muestra el panel del director.
+  las alarmas y los avisos y muestra el panel del director.
 
 Mosquitto y ThingsBoard se ejecutan en contenedores de Docker.
 
 ## Versiones
 
-| Versión | Contenido | Apartado del TFM |
-|---|---|---|
-| v1 | Nivel de alerta actual: programa de simulación y campos calculados | 4.3.2 |
-| v2 | Nivel de alerta previsto: programa de previsión | 4.3.3 |
-| v3 | Alarmas con histéresis, usuarios del festival y avisos al director y al técnico | 4.3.4 |
+| Versión | Etiqueta de Git | Contenido | Apartado del TFM |
+|---|---|---|---|
+| 1 | `v1.0` | Nivel de alerta actual: programa de simulación, campos calculados y panel del director | 4.3.2 |
+| 2 | `v2.0` | Nivel de alerta previsto: programa de previsión y análisis de sus resultados | 4.3.3 |
+| 3 | `v3.0` | Alarmas con histéresis, usuarios del festival y avisos al director y al técnico | 4.3.4 |
+
+## Estructura del repositorio
+
+| Carpeta | Contenido |
+|---|---|
+| `configuracion/` | Valores del prototipo (recinto, dispositivos, escenario, previsión, alarmas, usuarios, avisos…), comunes a todos los programas |
+| `simulacion/` | Programa de simulación de las estaciones y las cámaras |
+| `prevision/` | Programa de previsión y análisis de sus resultados |
+| `thingsboard/` | Configuración de ThingsBoard: programas por la API REST, código que se pega en la plataforma y paneles (ver `thingsboard/README.md`) |
+| `docker/` | `docker-compose.yml` y configuración de Mosquitto |
+| `datos/` | Datos de entrada: tiempo de Open-Meteo y horario de actuaciones (ver `datos/README.md`) |
+
+Las carpetas `registros/` y `resultados/`, el archivo `.env` y los modelos
+de la previsión se crean al ejecutar los programas y no se suben a GitHub.
 
 ## Requisitos
 
 - Python 3.14
 - Docker Desktop
+- Licencia gratuita de ThingsBoard para uso no comercial (se pide al abrir
+  ThingsBoard por primera vez)
 
 ## Instalación
 
@@ -49,6 +67,52 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
+
+## Puesta en marcha
+
+1. Arrancar los contenedores, siempre desde la carpeta `docker` (para
+   pararlos, `docker compose down`, sin `-v`, que borraría los datos):
+
+   ```bash
+   cd docker
+   docker compose up -d
+   ```
+
+   ThingsBoard queda en http://localhost:8080 y Mosquitto en el puerto 1884
+   del ordenador (el 1883 lo usa ThingsBoard).
+
+2. Copiar `.env.example` como `.env` y rellenar la dirección de
+   ThingsBoard, la clave de API del administrador del tenant y los correos
+   de los usuarios. El archivo `.env` no se sube nunca a GitHub.
+
+3. Configurar ThingsBoard como se explica en `thingsboard/README.md`: el
+   conversor y la integración MQTT, las zonas, los campos calculados, los
+   paneles y, desde la versión 3, las alarmas, los usuarios y los avisos.
+
+## Programa de simulación (versión 1)
+
+Publica en Mosquitto las medidas del festival con la hora simulada de julio
+de 2026, más rápido que en la realidad:
+
+```bash
+python -m simulacion.ejecutar_simulacion --velocidad 30
+```
+
+- `--velocidad`: cuántas veces más rápido que la hora real (30 es el máximo
+  recomendado, ver `thingsboard/README.md`). Con 30, el festival entero tarda
+  unas 3 horas y 20 minutos.
+- `--desde` y `--hasta`: simular solo un periodo, p. ej.,
+  `--desde "2026-07-08 10:00" --hasta "2026-07-08 17:00"`.
+- `--sin-envio`: calcular las medidas sin enviarlas, para comprobarlas.
+
+Los mensajes enviados se guardan en `registros/simulacion_<fecha>.log`.
+ThingsBoard no acepta datos más antiguos que los últimos que tiene, así que,
+para repetir un periodo, primero se borran los datos simulados:
+
+```bash
+python -m thingsboard.borrado_datos_simulados --inicio "2026-07-08 00:00"
+```
+
 ## Programa de previsión (versión 2)
 
 Antes del festival, el primer modelo de cada zona se entrena con los días de
@@ -123,6 +187,10 @@ python -m thingsboard.configuracion_usuarios  # director y técnico
 python -m thingsboard.configuracion_avisos    # avisos en la campana
 ```
 
+La primera vez, `configuracion_alarmas` se ejecuta con la simulación ya en
+marcha. La alarma «Equipo sin datos» mira si cada equipo está activo, y con
+la simulación parada todos están inactivos.
+
 - **Alarmas.** Tres por zona, una por umbral (amarillo, naranja y rojo),
   que se apagan con 0,5 °C de margen (histéresis); «Previsión menos fiable»
   en el activo «Recinto»; «Posible fallo de estación» en cada zona; y
@@ -132,7 +200,7 @@ python -m thingsboard.configuracion_avisos    # avisos en la campana
   tiene los permisos que necesita. Sus correos van en el `.env` (ver
   `.env.example`).
 - **Avisos.** Al director, las alarmas del nivel y «Previsión menos
-  fiable»; al técnico, las de los equipos.
+  fiable»; al técnico, las de los equipos y «Posible fallo de estación».
 
 Para probar los tres avisos al técnico (apartado 4.2.4.2), el simulador
 puede simular tres fallos, cada uno con sus horas:
@@ -143,16 +211,32 @@ puede simular tres fallos, cada uno con sus horas:
 | Dato no válido | `--dato-no-valido Z5 --dato-no-valido-en …` | Ese sensor de temperatura húmeda natural envía 120 °C en ese instante |
 | Equipo sin datos | `--equipo-sin-datos Z6-TG --sin-datos-desde … --sin-datos-hasta …` | Ese equipo no envía nada en ese rato |
 
+Así se hizo la simulación final de la versión 3, con el festival entero:
+
 ```bash
 python -m thingsboard.configuracion_zonas --velocidad 30
 python -m simulacion.ejecutar_simulacion --velocidad 30 \
     --fallo-estacion Z3 --fallo-desde "2026-07-09 15:00" \
     --fallo-hasta "2026-07-09 17:00" \
-    --dato-no-valido Z5 --dato-no-valido-en "2026-07-09 20:00" \
-    --equipo-sin-datos Z6-TG --sin-datos-desde "2026-07-09 21:00" \
-    --sin-datos-hasta "2026-07-09 22:30"
+    --dato-no-valido Z5 --dato-no-valido-en "2026-07-10 13:00" \
+    --equipo-sin-datos Z6-TG --sin-datos-desde "2026-07-10 21:00" \
+    --sin-datos-hasta "2026-07-10 22:30"
 ```
 
 El primer comando ajusta el tiempo de inactividad a la velocidad de la
 simulación, porque ThingsBoard lo cuenta en hora real (ver
 `thingsboard/README.md`).
+
+Después de una simulación completa, este programa cuenta los avisos de
+nivel que habría recibido el director con histéresis y sin ella (apartado
+4.3.5 del TFM):
+
+```bash
+python -m thingsboard.recuento_avisos_histeresis
+```
+
+## Convención de los commits
+
+Los commits siguen Conventional Commits, `tipo(ámbito): descripción`, con
+los tipos `feat`, `fix`, `docs`, `refactor`, `test`, `build` y `chore`. Al
+cerrar cada versión se pone su etiqueta (`v1.0`, `v2.0` y `v3.0`).

@@ -52,6 +52,11 @@ RUTA_ENV: Path = RAIZ_REPOSITORIO / ".env"
 # Segundos que se espera cada respuesta de ThingsBoard.
 TIEMPO_MAXIMO_ESPERA_S: int = 30
 
+# Valores que se piden como mucho de cada clave en una serie temporal. Un
+# campo de nivel calcula unas 3 veces cada 10 minutos: en el festival
+# entero (99 horas) son unos 2 000 valores por zona.
+LIMITE_VALORES_SERIE: int = 50_000
+
 # Códigos HTTP que devuelve ThingsBoard cuando la clave no vale y cuando
 # algo no existe.
 NO_AUTORIZADO: int = 401
@@ -285,6 +290,26 @@ class ClienteThingsBoard:
             params={"keys": ",".join(claves)},
         )
 
+    def serie_temporal(
+        self, id_entidad: dict, claves: list[str], desde_ms: int,
+        hasta_ms: int,
+    ) -> dict[str, list[dict]]:
+        """Devuelve todos los valores de unas claves entre dos horas, del
+        más antiguo al más reciente, p. ej., {"nivel_codigo": [{"ts": …,
+        "value": "1"}, …]}."""
+        return self._pedir(
+            "GET",
+            f"{self._ruta_telemetria(id_entidad)}/values/timeseries",
+            params={
+                "keys": ",".join(claves),
+                "startTs": desde_ms,
+                "endTs": hasta_ms,
+                "limit": LIMITE_VALORES_SERIE,
+                "orderBy": "ASC",
+                "agg": "NONE",
+            },
+        )
+
     # --- Campos calculados ---------------------------------------------------
 
     def campos_calculados(self) -> list[dict]:
@@ -319,6 +344,26 @@ class ClienteThingsBoard:
             f"/alarm/rules/{id_entidad['entityType']}/{id_entidad['id']}",
             params={"pageSize": 100, "page": 0},
         )["data"]
+
+    def todas_las_reglas_alarma(self) -> list[dict]:
+        """Devuelve las reglas de alarma del tenant (su resumen)."""
+        return self._pedir(
+            "GET", "/alarm/rules", params={"pageSize": 100, "page": 0},
+        )["data"]
+
+    def regla_alarma(self, id_regla: str) -> dict:
+        """Devuelve la configuración completa de una regla de alarma."""
+        return self._pedir("GET", f"/alarm/rule/{id_regla}")
+
+    def alarmas(self) -> list[dict]:
+        """Devuelve hasta 100 alarmas del tenant, encendidas o apagadas."""
+        return self._pedir(
+            "GET", "/alarms", params={"pageSize": 100, "page": 0},
+        )["data"]
+
+    def borrar_alarma(self, id_alarma: str) -> None:
+        """Borra una alarma (no se puede deshacer)."""
+        self._pedir("DELETE", f"/alarm/{id_alarma}")
 
     def guardar_regla_alarma(self, regla: dict) -> dict:
         """Crea o actualiza una regla de alarma y la devuelve guardada.
